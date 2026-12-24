@@ -38,14 +38,15 @@ img { position: absolute; top: 22px; left: 560px; height: 760px }
   display: flex; flex-direction: column }
 svg { fill: none; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round }
 .mark { width: 104px; stroke: #d4f24a }
-h1 { margin: auto 0 28px -4px; font: 700 108px/.98 Syne; letter-spacing: -.045em }
-p { font: 700 32px/1.2 Syne; letter-spacing: -.02em }
+h1 { margin: auto 0 30px -4px; font: 700 108px/.98 Syne; letter-spacing: -.045em }
+/* Encore lisible dans un aperçu de 300 px de large. */
+p { font: 700 54px/1.12 Syne; letter-spacing: -.035em }
 em { color: #d4f24a; font-style: normal }
 </style>
 ${mark("back")}
 <img src="${photo}">
 <div class="copy">${mark("mark")}
-<h1>Johary<br>Manantena</h1><p>Software Engineer · <em>AI Enthusiast</em></p></div>`;
+<h1>Johary<br>Manantena</h1><p>Software Engineer<br><em>AI Enthusiast</em></p></div>`;
 
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({
