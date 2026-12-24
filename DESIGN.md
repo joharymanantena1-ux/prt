@@ -50,6 +50,13 @@ colour of the next section. 160 px high, 80 px on phones. The paths never change
 transforms move. Scrolling swells them by 30% at most. No line may show between a wave
 and the section it opens.
 
+## From the hero to the projects
+
+The portrait stays still and darkens to 45% at most, the name, job and button rise and
+fade. Then one forest wave (`#163a2f`) edged with a 3 px lemon line climbs over them in
+0.8 screen of scroll and flattens as it reaches the top. The face is dark before the
+wave touches it. No lemon surface. With reduced motion the wave is a fixed separation.
+
 ## Projects
 
 A gallery on the ribbon. The centre card is straight and 58% wide; its neighbours sit
@@ -61,17 +68,19 @@ swiped and the next one shows. No lemon panel, no jump.
 
 Drawings are light screens in the theme's greens, with one lemon detail. No figure, no
 client data, and the word "Illustration" next to each. Each one plays once, when its
-card reaches the centre.
+card reaches the centre: it starts within 0.3 s and is complete 1.2 s after arrival. A
+card that goes by too fast shows its complete drawing.
 
 ## Motion
 
 The gallery is moved by the scroll and can be played backwards. The sweep, 0.6 s at
-most, is for the language, contact and opening a project. Everything else is quiet: lines of the name rising, a 4% drift on the photo, a contact button that
-follows the mouse by 8 px. Only `transform`, `opacity` and `clip-path` move. The page
+most, is for the language, contact and opening a project. Everything else is quiet:
+lines of the name rising, a contact button that follows the mouse by 8 px. Only `transform`, `opacity` and `clip-path` move. The page
 is still at rest except for the skills band, which stops on hover, focus and with its
 button.
 
 ## Browsers
 
-The photo drift needs scroll-driven animations. Without them the photo stays still.
+On phones the hero darkens and the wave flattens with scroll-driven animations. Without
+them the wave still climbs over the hero, at the speed of the page.
 Everything else works in current Chrome, Safari and Firefox.

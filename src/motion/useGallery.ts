@@ -6,8 +6,10 @@ import { onFrame, stop } from "./ticker";
 const MOTION = "(prefers-reduced-motion: no-preference)";
 const STAGE = `(min-width: 1024px) and (min-height: 600px) and ${MOTION}`;
 
-/* Le défilement, en hauteurs d'écran : chaque projet reste posé au centre, puis
-   glisse vers le suivant. Total : la hauteur de .gallery moins un écran. */
+/* Le défilement, en hauteurs d'écran : la section monte par-dessus le hero, puis
+   chaque projet reste posé au centre et glisse vers le suivant. Total : la
+   hauteur de .gallery moins un écran. */
+const ENTER = 0.8;
 const HOLD = 0.55;
 const SLIDE = 0.85;
 
@@ -114,6 +116,11 @@ export function useGallery(
       },
     );
     const last = items.length - 1;
+    const plane = find<HTMLElement>(".gallery-plane");
+    const rise = find<HTMLElement>(".rise");
+    const [edge, band] = rise.querySelectorAll("svg");
+    const shade = document.querySelector<HTMLElement>(".hero-shade")!;
+    const copy = document.querySelector<HTMLElement>(".hero-copy")!;
     const stage = window.matchMedia(STAGE);
     const motion = window.matchMedia(MOTION);
     /* Mesures prises une fois, puis à chaque changement de taille : aucune
@@ -123,8 +130,13 @@ export function useGallery(
     let top = 0;
     let height = 0;
     let scrolled = 0;
+    let crest = 0;
     let goal = 0;
     let now = 0;
+    /* L'entrée : 0, le hero ; 1, la galerie en place. */
+    let openGoal = 0;
+    let open = 0;
+    let jumped = false;
     let time = 0;
     let shown = -1;
 
@@ -163,7 +175,23 @@ export function useGallery(
       buttons[0].setAttribute("aria-disabled", String(index === 0));
       buttons[1].setAttribute("aria-disabled", String(index === last));
     };
+    /* Le hero s'assombrit et ses textes s'effacent avant que la vague ne touche
+       le visage. Elle s'aplatit en arrivant en haut. */
+    const enter = () => {
+      const part = (from: number, to: number) =>
+        clamp((open - from) / (to - from), 0, 1);
+      put(shade, "opacity", open ? (0.45 * part(0, 0.4)).toFixed(3) : "");
+      const up = (-0.22 * screen * part(0, 0.5)).toFixed(1);
+      put(copy, "transform", open ? `translateY(${up}px)` : "");
+      put(copy, "opacity", open ? (1 - part(0.05, 0.45)).toFixed(3) : "");
+      const down = ((1 - open) * (screen + crest)).toFixed(1);
+      put(plane, "transform", `translateY(${down}px)`);
+      const flat = (1 - 0.8 * ease(part(0.35, 1))).toFixed(3);
+      put(edge, "transform", `translateY(-3px) scaleY(${flat})`);
+      put(band, "transform", `scaleY(${flat})`);
+    };
     const draw = () => {
+      enter();
       items.forEach(({ card, dim, back, front, name, rest }, i) => {
         const at = i - now;
         const far = Math.abs(at);
@@ -216,7 +244,7 @@ export function useGallery(
       const arrived = goal === index && Math.abs(now - index) < NEAR;
       // Repartir termine le dessin : jamais de SVG qui s'anime en glissant.
       if (playing >= 0 && !(arrived && playing === index)) end();
-      if (!arrived || top - scrolled > screen * 0.45) return;
+      if (!arrived || open < 0.9) return;
       const { dataset } = items[index].project;
       if ("seen" in dataset) return;
       dataset.seen = dataset.live = "";
@@ -224,7 +252,9 @@ export function useGallery(
       wait = window.setTimeout(end, PLAY);
     };
     const read = () => {
-      goal = toPlace((scrolled - top) / screen, last);
+      const run = (scrolled - top) / screen;
+      openGoal = clamp(run / ENTER, 0, 1);
+      goal = toPlace(run - ENTER, last);
     };
     const glide = (at: number) => {
       if (!stage.matches) return false;
@@ -232,12 +262,18 @@ export function useGallery(
       const gap = time ? Math.min(at - time, 50) : 16;
       time = at;
       const near = inView();
-      now += (goal - now) * (1 - Math.exp(-gap / 80));
-      if (!near || Math.abs(goal - now) < 0.0004) now = goal;
+      const pull = 1 - Math.exp(-gap / 80);
+      now += (goal - now) * pull;
+      open += (openGoal - open) * pull;
+      // Un lien du menu mène droit à la galerie en place, sans la traversée.
+      const direct = jumped || !near;
+      jumped = false;
+      if (direct || Math.abs(goal - now) < 0.0004) now = goal;
+      if (direct || Math.abs(openGoal - open) < 0.0004) open = openGoal;
       draw();
       if (near) play();
       else end();
-      if (now !== goal) return true;
+      if (now !== goal || open !== openGoal) return true;
       time = 0;
       return false;
     };
@@ -288,7 +324,7 @@ export function useGallery(
     );
     items.forEach(({ card }) => sight.observe(card));
 
-    const pageTop = (at: number) => top + toRun(at) * screen;
+    const pageTop = (at: number) => top + (ENTER + toRun(at)) * screen;
     const go = (index: number, behavior: ScrollBehavior = "smooth") => {
       if (index < 0 || index > last) return;
       if (stage.matches) window.scrollTo({ top: pageTop(index), behavior });
@@ -315,25 +351,26 @@ export function useGallery(
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
         return;
       if (document.querySelector("dialog[open]")) return;
-      const middle = scrolled + screen / 2;
-      if (top > middle || top + height < middle) return;
+      read();
+      if (openGoal < 0.6 || top + height < scrolled + screen / 2) return;
       event.preventDefault();
       step(by);
     };
-    /* Tabuler vers un projet caché l'amène au centre. */
+    /* Tabuler vers un projet caché l'amène au centre, et vers les boutons
+       amène la galerie. */
     const focus = (event: FocusEvent) => {
       if (!stage.matches) return;
       const index = items.findIndex(({ project }) =>
         project.contains(event.target as Node),
       );
       read();
-      const pinned =
-        scrolled >= top - 1 && scrolled <= top + height - screen + 1;
-      if (index < 0 || (pinned && Math.round(goal) === index)) return;
-      go(index, "instant");
+      const pinned = openGoal === 1 && scrolled <= top + height - screen + 1;
+      if (pinned && (index < 0 || Math.round(goal) === index)) return;
+      go(index < 0 ? Math.round(goal) : index, "instant");
       scrolled = window.scrollY;
       read();
       now = goal;
+      open = openGoal;
       draw();
     };
 
@@ -393,7 +430,13 @@ export function useGallery(
 
     const schedule = () => {
       if (!stage.matches) return settle();
+      const before = scrolled;
       scrolled = window.scrollY;
+      if (
+        Math.abs(scrolled - before) > screen / 2 &&
+        Math.min(scrolled, before) < top + ENTER * screen
+      )
+        jumped = true;
       onFrame(glide);
     };
     const measure = () => {
@@ -403,17 +446,17 @@ export function useGallery(
       screen = window.innerHeight;
       top = box.top + scrolled;
       height = box.height;
+      crest = rise.offsetHeight;
       shown = -1;
       if (stage.matches) {
         read();
         now = goal;
+        open = openGoal;
         draw();
         onFrame(glide);
         return;
       }
-      for (const { card, dim, back, front, name, rest } of items)
-        for (const piece of [card, dim, back, front, name, rest])
-          piece.removeAttribute("style");
+      written.forEach((_, piece) => piece.removeAttribute("style"));
       written.clear();
       follow();
     };

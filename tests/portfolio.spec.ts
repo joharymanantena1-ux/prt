@@ -15,7 +15,7 @@ const galleryTop = (page: Page, step: number) =>
   page.evaluate((index) => {
     const gallery = document.querySelector<HTMLElement>(".gallery")!;
     const top = gallery.getBoundingClientRect().top + scrollY;
-    return top + (index * 1.4 + 0.275) * innerHeight;
+    return top + (0.8 + index * 1.4 + 0.275) * innerHeight;
   }, step);
 const current = (page: Page) => page.locator(".project[data-on] h3");
 /* Écart entre le milieu de la carte et celui de l'écran. */
@@ -171,6 +171,84 @@ test("without JavaScript, or if the site fails to start, all is readable", async
   await visible(broken);
   await context.close();
 });
+
+/* Le passage du hero aux projets, à une part de sa durée. */
+const passage = async (page: Page, part: number) => {
+  await scrollTo(page, 0);
+  await page.waitForTimeout(100);
+  // Par petits pas : un grand saut mène droit à la galerie.
+  for (const step of [part / 2, part])
+    await page.evaluate((y) => window.scrollTo(0, y * innerHeight), 0.8 * step);
+  await page.waitForTimeout(700);
+  return page.evaluate(() => {
+    const top = (name: string) =>
+      document.querySelector(name)!.getBoundingClientRect().top;
+    const opacity = (name: string) =>
+      Number(getComputedStyle(document.querySelector(name)!).opacity);
+    return {
+      wave: top(".rise") / innerHeight,
+      ground: top(".gallery-plane") / innerHeight,
+      photo: top(".hero-figure img"),
+      copy: top(".hero h1"),
+      shade: opacity(".hero-shade"),
+      text: opacity(".hero-copy"),
+    };
+  });
+};
+for (const [name, width, height] of [
+  ["a computer", 1440, 900],
+  ["a phone", 375, 812],
+] as const)
+  test(`the wave covers the hero, both ways, on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/fr");
+    const rest = await passage(page, 0);
+    expect(rest.wave).toBeGreaterThanOrEqual(1);
+    expect(rest.shade).toBe(0);
+    expect(rest.text).toBe(1);
+    const middle = await passage(page, 0.5);
+    // Le portrait n'a pas bougé, il est déjà sombre, les textes sont partis.
+    expect(middle.photo).toBeCloseTo(rest.photo, 0);
+    expect(middle.copy).toBeLessThan(rest.copy - 40);
+    expect(middle.shade).toBeCloseTo(0.45, 2);
+    expect(middle.text).toBeLessThan(0.05);
+    expect(middle.wave).toBeGreaterThan(0.3);
+    expect(middle.wave).toBeLessThan(0.7);
+    // Le menu reste devant, et cliquable.
+    const logo = page.locator(".bar-home");
+    expect(
+      await logo.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(box.left + 9, box.top + box.height / 2),
+        );
+      }),
+    ).toBe(true);
+    const end = await passage(page, 1);
+    expect(end.ground).toBeCloseTo(0, 2);
+    expect(await passage(page, 0)).toEqual(rest);
+
+    // Le lien du menu mène à la galerie en place, tout de suite.
+    if (width < 1024)
+      await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+    await page.locator('a[href="#projets"]:visible').first().click();
+    await page.waitForTimeout(120);
+    const arrived = await page.evaluate(() => ({
+      ground: document.querySelector(".gallery-plane")!.getBoundingClientRect()
+        .top,
+      title: document.querySelector("#projects-title")!.getBoundingClientRect()
+        .top,
+      bar: document.querySelector(".bar")!.getBoundingClientRect().bottom,
+    }));
+    expect(Math.abs(arrived.ground)).toBeLessThan(2);
+    expect(arrived.title).toBeGreaterThan(arrived.bar);
+    await expect(current(page)).toHaveText("BeautyBay");
+    // Revenir au bouton du hero au clavier remontre le hero.
+    await page.locator(".gallery-tools button").first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(page.locator(".hero .button")).toBeFocused();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  });
 
 test("the gallery follows the scroll, both ways, one name at a time", async ({
   page,
@@ -426,6 +504,14 @@ test("reduced motion: the projects are one under the other", async ({
     .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()));
   expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
   expect(boxes[2].top).toBeGreaterThan(boxes[1].bottom);
+  // Une simple séparation entre le hero et les projets, qui ne bouge pas.
+  const [hero, wave, heading] = await Promise.all(
+    [".hero", ".rise", "#projects-title"].map((name) =>
+      page.locator(name).boundingBox(),
+    ),
+  );
+  expect(wave!.y).toBeCloseTo(hero!.y + hero!.height, 0);
+  expect(heading!.y).toBeGreaterThan(wave!.y + wave!.height);
   await expect(page.locator(".gallery-tools")).toBeHidden();
   await expect(page.locator(".project .fill").first()).toHaveCSS(
     "transform",

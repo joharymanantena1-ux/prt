@@ -376,8 +376,11 @@ dialog::backdrop {
    sur le visage : la photo commence sous la barre, les textes sous le menton
    ou à sa gauche. */
 .hero {
+  position: relative;
   display: flex;
   flex-direction: column;
+  margin-inline: calc(-1 * var(--margin));
+  padding-inline: var(--margin);
   min-height: 100vh;
   min-height: 100svh;
   padding-top: var(--bar);
@@ -437,6 +440,13 @@ dialog::backdrop {
 .hero-shade {
   background: var(--bg);
   opacity: 0;
+}
+.hero-end {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 100%;
+  pointer-events: none;
 }
 .hero-copy {
   position: relative;
@@ -538,15 +548,46 @@ dialog::backdrop {
    État final : trois projets l'un sous l'autre. Sur grand écran, une galerie
    posée sur un ruban, menée par le défilement ; sur petit écran, des cartes à
    faire glisser au doigt (src/motion/useGallery.ts). */
-.projects {
-  padding-top: var(--space);
+/* La vague entre le hero et les projets. Ici, une séparation fixe ; plus bas,
+   elle monte par-dessus le hero avec le défilement. */
+.rise {
+  --crest: 80px;
+  position: relative;
+  height: var(--crest);
+  margin-inline: calc(-1 * var(--margin));
+  overflow: hidden;
+  pointer-events: none;
+}
+.rise .wave {
+  width: 220%;
+  transform-origin: 50% 100%;
+}
+.wave.is-band path {
+  fill: var(--surface);
+}
+.wave.is-band .rise-ground {
+  fill: var(--bg);
+}
+.wave.is-edge {
+  transform: translateY(-3px);
+}
+.wave.is-edge path {
+  fill: var(--accent);
+}
+@media (min-width: 768px) {
+  .rise {
+    --crest: 160px;
+  }
+  .rise .wave {
+    width: 160%;
+  }
 }
 .gallery-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
-  margin-bottom: 32px;
+  margin-block: clamp(48px, 7vw, 96px) 32px;
 }
 .gallery-head h2,
 .others h3,
@@ -735,16 +776,92 @@ dialog::backdrop {
     }
   }
 }
+/* Téléphone et tablette debout : le hero reste fixe, la vague et les projets
+   montent par-dessus en 0,8 écran. Sans animation au défilement, ils montent à
+   la vitesse de la page. */
+@media screen and (max-width: 1023px) and (min-height: 550px) and (max-aspect-ratio: 4/5) and (prefers-reduced-motion: no-preference) {
+  html.js {
+    & .landing {
+      height: calc(200svh + 160px);
+    }
+    & .hero {
+      position: sticky;
+      top: 0;
+    }
+    /* La barre du navigateur se replie : le fond des textes va plus bas. */
+    & .hero-copy {
+      box-shadow: 0 160px var(--surface);
+    }
+    & .hero-end {
+      height: 80svh;
+    }
+    & .projects {
+      z-index: 1;
+      margin-top: -100svh;
+      scroll-margin-top: calc(-1 * var(--bar));
+    }
+    & .rise {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% - 1px);
+      left: 0;
+      margin: 0;
+      overflow: visible;
+      overflow-x: clip;
+    }
+    & .gallery-plane,
+    & .others {
+      position: relative;
+      margin-inline: calc(-1 * var(--margin));
+      padding-inline: var(--margin);
+      background: var(--bg);
+    }
+    & .gallery-head {
+      margin-top: 0;
+      padding-top: calc(var(--bar) + 40px);
+    }
+    @supports (animation-timeline: scroll()) {
+      & .landing {
+        height: 180svh;
+      }
+      & .gallery,
+      & .hero-shade,
+      & .hero-copy,
+      & .rise .wave {
+        animation: linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 80svh;
+      }
+      & .gallery {
+        animation-name: lift;
+      }
+      & .rise .is-band {
+        animation-name: flatten;
+      }
+      & .rise .is-edge {
+        animation-name: flatten-edge;
+      }
+      & .hero-shade {
+        animation-name: darken;
+        animation-range: 0 32svh;
+      }
+      & .hero-copy {
+        animation-name: leave;
+        animation-range: 4svh 36svh;
+      }
+    }
+  }
+}
 @media (max-width: 639px) {
   .js .gallery-tools,
   .gallery-mark {
     gap: 8px;
   }
   .gallery-curve {
-    width: clamp(22px, 26vw - 62px, 72px);
+    width: clamp(18px, 26vw - 66px, 72px);
   }
   .gallery-count {
-    width: 2em;
+    width: 2.25em;
   }
   .project-card {
     aspect-ratio: 1;
@@ -763,16 +880,56 @@ dialog::backdrop {
 }
 @media screen and (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
   html.js {
-    & .projects {
-      padding-top: 0;
+    /* Le hero reste fixe sous la galerie, qui monte en 0,8 écran. La section
+       couvre donc le hero : elle laisse passer les clics. */
+    & .landing {
+      height: 180svh;
     }
-    /* Trois arrêts de 0,55 écran et deux glissements de 0,85. */
+    & .hero {
+      position: sticky;
+      top: 0;
+    }
+    & .hero-end {
+      height: 80svh;
+    }
+    & .projects {
+      z-index: 1;
+      margin-top: -180svh;
+      scroll-margin-top: calc(-80svh - var(--bar) - 1px);
+      pointer-events: none;
+    }
+    & .projects > :not(.gallery),
+    & .gallery-plane {
+      pointer-events: auto;
+    }
+    & .gallery-plane {
+      position: absolute;
+      inset: 0;
+      background: var(--bg);
+      transform: translateY(calc(100% + 160px));
+      will-change: transform;
+    }
+    & .rise {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% - 1px);
+      left: 0;
+      margin: 0;
+      overflow: visible;
+    }
+    & .rise .wave {
+      will-change: transform;
+    }
+    & .hero-shade {
+      will-change: opacity;
+    }
+    /* L'entrée, puis trois arrêts de 0,55 écran et deux glissements de 0,85. */
     & .gallery {
       --wide: 58cqw;
       --high: min(58cqw / 1.55, 100svh - var(--bar) - 278px);
       --top: calc(var(--bar) + 78px);
-      height: 435vh;
-      height: calc(100svh + 335vh);
+      height: 515vh;
+      height: calc(100svh + 415vh);
       margin-inline: calc(-1 * var(--margin));
     }
     & .gallery-stage {
@@ -780,7 +937,8 @@ dialog::backdrop {
       top: 0;
       height: 100vh;
       height: 100svh;
-      overflow: hidden;
+      /* Pas « hidden » : le focus ferait défiler cette boîte. */
+      overflow: clip;
     }
     & .gallery-head {
       position: absolute;
@@ -1806,7 +1964,7 @@ dialog::backdrop {
       animation-direction: reverse;
     }
   }
-  .js .wave {
+  .js .waves .wave {
     animation: drift 28s linear infinite;
   }
   .js .wave.is-leaf {
@@ -1830,29 +1988,6 @@ dialog::backdrop {
       animation: rise-wave linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 45%;
-    }
-    /* Sortie du hero : le portrait avance et s'assombrit, JM traîne. */
-    .hero {
-      view-timeline: --hero block;
-    }
-    html:not([data-zone="page"], [data-zone="contact"])
-      :is(.hero-figure, .hero-jm, .hero-shade, .hero-copy) {
-      animation: linear both;
-      animation-timeline: --hero;
-      animation-range: exit;
-    }
-    html:not([data-zone="page"], [data-zone="contact"]) .hero-figure {
-      animation-name: advance;
-    }
-    html:not([data-zone="page"], [data-zone="contact"]) .hero-jm {
-      animation-name: linger;
-    }
-    html:not([data-zone="page"], [data-zone="contact"]) .hero-shade {
-      animation-name: darken;
-    }
-    html:not([data-zone="page"], [data-zone="contact"]) .hero-copy {
-      animation-name: leave;
-      animation-range: exit 32% exit 56%;
     }
   }
 }
@@ -1893,24 +2028,30 @@ dialog::backdrop {
     opacity: 0;
   }
 }
-@keyframes advance {
-  to {
-    transform: scale(1.08);
-  }
-}
-@keyframes linger {
-  to {
-    transform: translateY(45%);
-  }
-}
 @keyframes darken {
   to {
-    opacity: 0.6;
+    opacity: 0.45;
   }
 }
 @keyframes leave {
   to {
     opacity: 0;
+    transform: translateY(-9svh);
+  }
+}
+@keyframes lift {
+  from {
+    transform: translateY(calc(20svh + 160px));
+  }
+}
+@keyframes flatten {
+  to {
+    transform: scaleY(0.2);
+  }
+}
+@keyframes flatten-edge {
+  to {
+    transform: translateY(-3px) scaleY(0.2);
   }
 }
 @keyframes settle {

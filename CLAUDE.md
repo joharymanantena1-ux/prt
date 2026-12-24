@@ -67,13 +67,19 @@ the owner, and a test checks it.
 - **Opening screen**: markup, CSS and script are in [index.html](index.html), so it is
   there at first paint. 1.5 s at most, once per session, skippable, never on a direct
   `#link`.
+- **Hero to projects**: the projects section lies over the hero, which is sticky under it.
+  On the gallery's sizes, [useGallery.ts](src/motion/useGallery.ts) moves
+  `.gallery-plane` up during the first 0.8 screen (`ENTER`); on upright phones and
+  tablets it is native CSS, `scroll(root)`. Everywhere else the wave (`RiseWave`) is a
+  fixed separation. `#projets` lands after the passage thanks to `scroll-margin-top`,
+  and `.hero-end` tells the bar where the hero stops.
 - **Project gallery** ([useGallery.ts](src/motion/useGallery.ts)): from 1024×600 px and
   with motion allowed, the page scroll slides the cards along the ribbon. Arrows,
   buttons and dragging only move the scroll. The condition is written twice, in the
-  hook and in `index.css`, and so is the height of the track (3 × 0.55 + 2 × 0.85
-  screens): keep both identical. Below that size the list is swiped.
+  hook and in `index.css`, and so is the height of the track (0.8 + 3 × 0.55 +
+  2 × 0.85 screens): keep both identical. Below that size the list is swiped.
   **While moving, cards are images** (`public/images/projects/`, one per plane and
-  state): the live SVG only plays on the centre card, at rest. Changed a drawing? Run
+  state): the live SVG only plays on the centre card, from its arrival. Changed a drawing? Run
   `node scripts/generate-project-shots.mjs`. No layout read inside the frame loop:
   positions are measured on resize.
 - Scroll-linked parallax is native CSS inside `@supports`.

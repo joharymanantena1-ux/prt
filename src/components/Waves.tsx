@@ -44,6 +44,32 @@ const Layer = ({ name, path }: { name: string; path: string }) => (
   </svg>
 );
 
+/* La vague qui passe du hero aux projets : un ruban forêt clair, son liseré
+   citron de 3 px et le fond des projets dessous. */
+const RISE = { middle: 48, tall: 26, second: 8, turn: 4 };
+const RISE_BAND = filled(RISE);
+const RISE_LINE = `${crest(RISE)}V${HEIGHT}H0Z`;
+const RISE_GROUND = filled({ middle: 124, tall: 20, second: 6, turn: 4.7 });
+
+/** Vague du hero aux projets. Le liseré est la même forme, 3 px plus haut : il
+ *  garde son épaisseur quand la vague s'aplatit (motion/useGallery.ts). */
+export function RiseWave() {
+  return (
+    <div className="rise" aria-hidden="true">
+      <Layer name="edge" path={RISE_LINE} />
+      <svg
+        className="wave is-band"
+        viewBox={`0 0 ${PERIOD * 3} ${HEIGHT}`}
+        preserveAspectRatio="none"
+        focusable="false"
+      >
+        <path d={RISE_BAND} />
+        <path className="rise-ground" d={RISE_GROUND} />
+      </svg>
+    </div>
+  );
+}
+
 /** Séparation en rubans. La vague de devant a la couleur de la section qui
  *  suit : elle en est le bord haut. */
 export default function Waves({ className = "" }: { className?: string }) {

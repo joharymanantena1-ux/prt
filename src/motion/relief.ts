@@ -179,6 +179,8 @@ export async function mountRelief(
   };
   const move = (event: PointerEvent) => {
     if (!visible || event.pointerType === "touch") return;
+    // Les projets couvrent le portrait : rien à animer dessous.
+    if (document.documentElement.dataset.zone !== "hero") return;
     const box = figure.getBoundingClientRect();
     // Sens inverse de la souris : les bras, plus proches, glissent davantage.
     goal.x = 1 - (2 * event.clientX) / window.innerWidth;

@@ -38,7 +38,7 @@ export type Zone = "hero" | "page" | "contact";
  *  changent en CSS, sans nouveau rendu de la page. */
 export function useZone() {
   useEffect(() => {
-    const hero = document.getElementById("accueil");
+    const hero = document.querySelector(".hero-end");
     const contact = document.getElementById("contact");
     if (!hero || !contact || !("IntersectionObserver" in window)) return;
     const root = document.documentElement;
