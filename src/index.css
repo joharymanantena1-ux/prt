@@ -826,7 +826,8 @@ dialog::backdrop {
       }
       & .gallery,
       & .hero-shade,
-      & .hero-copy,
+      & .hero h1,
+      & .hero-figure,
       & .rise .wave {
         animation: linear both;
         animation-timeline: scroll(root);
@@ -845,9 +846,24 @@ dialog::backdrop {
         animation-name: darken;
         animation-range: 0 32svh;
       }
-      & .hero-copy {
+      & .hero h1 {
         animation-name: leave;
-        animation-range: 4svh 36svh;
+        animation-range: 0svh 32svh;
+      }
+      & .hero-role,
+      & .hero-copy .button {
+        /* L'arrivée du hero, puis la sortie. */
+        animation:
+          arrive var(--pace) calc(var(--start) + 0.05s) var(--ease) backwards,
+          leave-early linear both;
+        animation-timeline: auto, scroll(root);
+        animation-range:
+          normal,
+          1svh 20svh;
+      }
+      & .hero-figure {
+        animation-name: sink;
+        animation-range: 34svh 48svh;
       }
     }
   }
@@ -906,7 +922,7 @@ dialog::backdrop {
       position: absolute;
       inset: 0;
       background: var(--bg);
-      transform: translateY(calc(100% + 160px));
+      transform: translateY(calc(112% + 160px));
       will-change: transform;
     }
     & .rise {
@@ -922,6 +938,9 @@ dialog::backdrop {
     }
     & .hero-shade {
       will-change: opacity;
+    }
+    & .hero-figure {
+      will-change: transform, opacity;
     }
     /* L'entrée, puis trois arrêts de 0,55 écran et deux glissements de 0,85. */
     & .gallery {
@@ -1922,11 +1941,16 @@ dialog::backdrop {
   .js .project:not([data-seen]) .a-route:not(.is-still) {
     stroke-dashoffset: 1;
   }
+  /* Animés par une variable, et non par leur transform : le navigateur créerait
+     une couche pour chacun, et pour tout ce qui passe devant. */
   .js .project[data-live] .pop {
-    animation: settle 0.3s var(--d) var(--ease) backwards;
+    opacity: var(--shown);
+    transform: translateY(calc((1 - var(--shown)) * 26px));
+    animation: show 0.3s var(--d) var(--ease) backwards;
   }
   .js .project[data-live] .fill {
-    animation: fill 0.36s var(--d) var(--ease) backwards;
+    transform: scaleX(var(--shown));
+    animation: show 0.36s var(--d) var(--ease) backwards;
   }
   .js .project[data-live] .a-route:not(.is-still) {
     animation: draw 0.58s 0.07s linear backwards;
@@ -2042,12 +2066,24 @@ dialog::backdrop {
 @keyframes leave {
   to {
     opacity: 0;
-    transform: translateY(-9svh);
+    transform: translateY(-18svh);
+  }
+}
+@keyframes leave-early {
+  to {
+    opacity: 0;
+    transform: translateY(-11svh);
+  }
+}
+@keyframes sink {
+  to {
+    opacity: 0;
+    transform: translateY(5svh);
   }
 }
 @keyframes lift {
   from {
-    transform: translateY(calc(20svh + 160px));
+    transform: translateY(calc(28svh + 160px));
   }
 }
 @keyframes flatten {
@@ -2060,15 +2096,14 @@ dialog::backdrop {
     transform: translateY(-3px) scaleY(0.2);
   }
 }
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: translateY(26px);
-  }
+@property --shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
 }
-@keyframes fill {
+@keyframes show {
   from {
-    transform: scaleX(0);
+    --shown: 0;
   }
 }
 /* Les tronçons du trajet, à la vitesse où il se trace. */

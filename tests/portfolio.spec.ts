@@ -191,7 +191,13 @@ const passage = async (page: Page, part: number) => {
       photo: top(".hero-figure img"),
       copy: top(".hero h1"),
       shade: opacity(".hero-shade"),
-      text: opacity(".hero-copy"),
+      text: opacity(".hero h1"),
+      face: opacity(".hero-figure"),
+      // Ce qui reste du bouton, et la place entre lui et la vague.
+      button: opacity(".hero .button"),
+      gap:
+        top(".rise") -
+        document.querySelector(".hero .button")!.getBoundingClientRect().bottom,
     };
   });
 };
@@ -206,9 +212,20 @@ for (const [name, width, height] of [
     expect(rest.wave).toBeGreaterThanOrEqual(1);
     expect(rest.shade).toBe(0);
     expect(rest.text).toBe(1);
-    const middle = await passage(page, 0.5);
-    // Le portrait n'a pas bougé, il est déjà sombre, les textes sont partis.
-    expect(middle.photo).toBeCloseTo(rest.photo, 0);
+    expect(rest.face).toBe(1);
+    // Le métier et le bouton ont disparu avant que la vague ne les touche.
+    for (const part of [0.08, 0.16, 0.2, 0.25, 0.3]) {
+      const { button, gap } = await passage(page, part);
+      if (button > 0.01) expect(gap, `à ${part}`).toBeGreaterThan(0);
+    }
+    // Le portrait ne bouge pas avant que la vague n'atteigne les épaules.
+    const early = await passage(page, 0.3);
+    expect(early.photo).toBeCloseTo(rest.photo, 0);
+    expect(early.face).toBe(1);
+    const middle = await passage(page, width < 1024 ? 0.6 : 0.5);
+    // Au cou, il est descendu un peu et presque invisible.
+    expect(middle.photo).toBeGreaterThan(rest.photo + 20);
+    expect(middle.face).toBeLessThan(0.1);
     expect(middle.copy).toBeLessThan(rest.copy - 40);
     expect(middle.shade).toBeCloseTo(0.45, 2);
     expect(middle.text).toBeLessThan(0.05);

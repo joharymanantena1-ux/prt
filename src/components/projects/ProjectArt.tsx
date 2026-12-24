@@ -383,23 +383,34 @@ const edu = {
               <circle className="a-soft" cx="176" cy={y + 19} r="4" />
               <path className="a-soft" d={`M168 ${y + 30}a8 7 0 0 1 16 0Z`} />
               <Bar x={196} y={y + 19} w={[46, 38, 50, 34, 44, 40][r]} />
-              {row.map((level, c) => (
-                <g key={c}>
-                  <Bar x={262 + c * 78} y={y + 17} w={58} h={10} k="a-tint" />
-                  <g className="fill" style={late(0.04 + r * 0.03 + c * 0.035)}>
-                    <Bar
-                      x={262 + c * 78}
-                      y={y + 17}
-                      w={58 * level}
-                      h={10}
-                      k="a-leaf"
-                    />
-                  </g>
-                </g>
+              {row.map((_, c) => (
+                <Bar
+                  key={c}
+                  x={262 + c * 78}
+                  y={y + 17}
+                  w={58}
+                  h={10}
+                  k="a-tint"
+                />
               ))}
             </g>
           );
         })}
+        {/* Une colonne se remplit d'un geste : une animation, et non six. */}
+        {t.subjects.map((word, c) => (
+          <g key={word} className="fill" style={late(0.04 + c * 0.1)}>
+            {LEVELS.map((row, r) => (
+              <Bar
+                key={r}
+                x={262 + c * 78}
+                y={157 + r * 45}
+                w={58 * row[c]}
+                h={10}
+                k="a-leaf"
+              />
+            ))}
+          </g>
+        ))}
       </Screen>
     );
   },
@@ -420,17 +431,13 @@ const edu = {
                 {word}
               </Word>
               <Bar x={526} y={218 + i * 32} w={54} h={8} k="a-mid" />
-              <g className="fill" style={late(0.22 + i * 0.03)}>
-                <Bar
-                  x={526}
-                  y={218 + i * 32}
-                  w={[44, 32, 39, 47, 35][i]}
-                  h={8}
-                  k="a-paper"
-                />
-              </g>
             </g>
           ))}
+          <g className="fill" style={late(0.26)}>
+            {[44, 32, 39, 47, 35].map((w, i) => (
+              <Bar key={i} x={526} y={218 + i * 32} w={w} h={8} k="a-paper" />
+            ))}
+          </g>
           <path
             className="a-sign"
             d="M520 394c8-16 14-14 12-4s10 2 14-6 8 8 20-2"

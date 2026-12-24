@@ -29,7 +29,9 @@ export function LanguageProvider({
 
   useEffect(() => {
     if (page !== "home") return;
-    document.documentElement.lang = lang;
+    // Réécrire la même langue ferait recalculer les styles de toute la page.
+    if (document.documentElement.lang !== lang)
+      document.documentElement.lang = lang;
     document.title = dicts[lang].meta.title;
     document
       .querySelector('meta[name="description"]')

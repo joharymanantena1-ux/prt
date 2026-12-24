@@ -81,7 +81,8 @@ the owner, and a test checks it.
   **While moving, cards are images** (`public/images/projects/`, one per plane and
   state): the live SVG only plays on the centre card, from its arrival. Changed a drawing? Run
   `node scripts/generate-project-shots.mjs`. No layout read inside the frame loop:
-  positions are measured on resize. The two planes share their card's layer: giving
+  positions are measured on resize. Inside a drawing, animate `--shown`, never
+  `transform` or `opacity` directly: Chrome would give every piece its own layer. The two planes share their card's layer: giving
   each its own made one frame in five late on machines without a GPU.
 - Scroll-linked parallax is native CSS inside `@supports`.
 - `html.js` guards every hidden starting state. The script in `index.html` removes it

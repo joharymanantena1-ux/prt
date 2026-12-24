@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react";
+import { startTransition, useEffect, useState, type RefObject } from "react";
 import { place } from "@/components/projects/ribbon";
 import { onFrame, stop } from "./ticker";
 
@@ -10,6 +10,8 @@ const STAGE = `(min-width: 1024px) and (min-height: 600px) and ${MOTION}`;
    chaque projet reste posé au centre et glisse vers le suivant. Total : la
    hauteur de .gallery moins un écran. */
 const ENTER = 0.8;
+/* La vague part de plus bas que l'écran : les textes ont le temps de partir. */
+const DELAY = 0.12;
 const HOLD = 0.55;
 const SLIDE = 0.85;
 
@@ -52,7 +54,9 @@ export function useShots(root: RefObject<HTMLElement>, lang: string) {
       window.requestIdleCallback ?? ((task) => window.setTimeout(task, 300));
     const ask = () => {
       if (stage.matches && document.readyState === "complete")
-        idle = later(() => setWanted(true), { timeout: 2000 });
+        idle = later(() => startTransition(() => setWanted(true)), {
+          timeout: 2000,
+        });
     };
     ask();
     window.addEventListener("load", ask);
@@ -123,7 +127,11 @@ export function useGallery(
     const rise = find<HTMLElement>(".rise");
     const [edge, band] = rise.querySelectorAll("svg");
     const shade = document.querySelector<HTMLElement>(".hero-shade")!;
-    const copy = document.querySelector<HTMLElement>(".hero-copy")!;
+    const title = document.querySelector<HTMLElement>(".hero h1")!;
+    const figure = document.querySelector<HTMLElement>(".hero-figure")!;
+    const early = document.querySelectorAll<HTMLElement>(
+      ".hero-role, .hero-copy .button",
+    );
     const stage = window.matchMedia(STAGE);
     const motion = window.matchMedia(MOTION);
     /* Mesures prises une fois, puis à chaque changement de taille : aucune
@@ -178,16 +186,29 @@ export function useGallery(
       buttons[0].setAttribute("aria-disabled", String(index === 0));
       buttons[1].setAttribute("aria-disabled", String(index === last));
     };
-    /* Le hero s'assombrit et ses textes s'effacent avant que la vague ne touche
-       le visage. Elle s'aplatit en arrivant en haut. */
+    /* Le métier et le bouton partent avant que la vague ne les touche, puis le
+       nom. Quand elle atteint les épaules, le portrait descend un peu avec elle
+       et s'efface avant le cou. Elle s'aplatit en arrivant en haut. */
     const enter = () => {
       const part = (from: number, to: number) =>
         clamp((open - from) / (to - from), 0, 1);
-      put(shade, "opacity", open ? (0.45 * part(0, 0.4)).toFixed(3) : "");
-      const up = (-0.22 * screen * part(0, 0.5)).toFixed(1);
-      put(copy, "transform", open ? `translateY(${up}px)` : "");
-      put(copy, "opacity", open ? (1 - part(0.05, 0.45)).toFixed(3) : "");
-      const down = ((1 - open) * (screen + crest)).toFixed(1);
+      put(shade, "opacity", open ? (0.45 * part(0, 0.34)).toFixed(3) : "");
+      const up = (-0.3 * screen * part(0, 0.5)).toFixed(1);
+      const leave = (el: HTMLElement, gone: number) => {
+        put(el, "transform", open ? `translateY(${up}px)` : "");
+        put(el, "opacity", open ? (1 - gone).toFixed(3) : "");
+      };
+      leave(title, part(0.05, 0.42));
+      early.forEach((el) => leave(el, part(0.02, 0.24)));
+      const sink = part(0.33, 0.6);
+      put(
+        figure,
+        "transform",
+        sink ? `translateY(${(0.09 * screen * sink).toFixed(1)}px)` : "",
+      );
+      const faded = part(0.33, 0.46);
+      put(figure, "opacity", faded ? (1 - faded).toFixed(3) : "");
+      const down = ((1 - open) * ((1 + DELAY) * screen + crest)).toFixed(1);
       put(plane, "transform", `translateY(${down}px)`);
       const flat = (1 - 0.8 * ease(part(0.35, 1))).toFixed(3);
       put(edge, "transform", `translateY(-3px) scaleY(${flat})`);
@@ -217,7 +238,12 @@ export function useGallery(
           put(dim, "opacity", (0.6 * Math.min(1, far)).toFixed(2));
           // L'écran traîne un peu, le téléphone devance la carte. Rien ne bouge
           // dans une carte pendant l'éventail : elle ne se redessine pas.
-          const shift = clamp(i - now, -1, 1) * width;
+          // Ni pendant qu'un dessin se lance : la place finale est déjà prise.
+          const off = i - now;
+          const shift =
+            Math.sign(off) *
+            clamp((Math.abs(off) - NEAR) / (1 - NEAR), 0, 1) *
+            width;
           put(
             back,
             "transform",
