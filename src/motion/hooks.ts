@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { finePointer, reducedMotion } from "./media";
+import { onFrame, stop } from "./ticker";
 
 /** Bouton contact magnétique : 8 px au plus, souris seulement. */
 export function useMagnetic(ref: RefObject<HTMLElement>) {
@@ -60,9 +61,7 @@ export type Zone = "hero" | "page" | "contact";
  *  changent en CSS, sans nouveau rendu de la page. */
 export function useZone() {
   useEffect(() => {
-    let frame = 0;
     const update = () => {
-      frame = 0;
       const hero = document.getElementById("accueil");
       const contact = document.getElementById("contact");
       if (!hero || !contact) return;
@@ -81,16 +80,14 @@ export function useZone() {
         contact.getBoundingClientRect().top < window.innerHeight,
       );
     };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
+    const schedule = () => onFrame(update);
     update();
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     return () => {
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
-      cancelAnimationFrame(frame);
+      stop(update);
       delete document.documentElement.dataset.zone;
     };
   }, []);

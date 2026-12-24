@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-/* Sans l'écran d'ouverture ni le bandeau cookies, sauf dans leurs tests. */
+/* Sans l'ouverture ni le bandeau cookies, sauf dans leurs tests. */
 const quiet = async (page: Page) =>
   page.addInitScript(() => {
     sessionStorage.setItem("jm-intro", "1");
@@ -409,7 +409,7 @@ test("the skills band stops on hover, focus and with its button", async ({
   await expect(page.getByRole("button", { name: "Relancer" })).toBeVisible();
 });
 
-test.describe("opening screen", () => {
+test.describe("opening", () => {
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
       if (sessionStorage.getItem("seen-by-test")) return;
@@ -417,54 +417,162 @@ test.describe("opening screen", () => {
       sessionStorage.removeItem("jm-intro");
     }),
   );
-  const intro = (page: Page) => page.locator("#intro");
+  const playing = /\bintro\b/;
+  const html = (page: Page) => page.locator("html");
 
-  test("plays 1.5 s at most, once per session", async ({ page }) => {
+  test("shows the portrait at once, 1.2 s at most, once", async ({ page }) => {
     await page.goto("/fr", { waitUntil: "commit" });
-    await expect(intro(page)).toBeVisible();
-    await expect(intro(page)).toHaveCount(0, { timeout: 4000 });
-    const ends = await page.evaluate(() =>
-      Math.max(
-        ...[...document.styleSheets]
-          .flatMap((sheet) => [...sheet.cssRules])
-          .filter(
-            (rule): rule is CSSStyleRule =>
-              rule instanceof CSSStyleRule &&
-              rule.selectorText === ".intro-band",
-          )
-          // 0,6 s + 3 décalages de 0,025 s + 0,72 s
-          .map((rule) => (rule.style.animation.includes("0.72s") ? 1.395 : 9)),
-      ),
-    );
-    expect(ends).toBeLessThanOrEqual(1.5);
-    await page.evaluate(() => sessionStorage.setItem("jm-intro", "1"));
-    await page.reload();
-    await expect(intro(page)).toHaveCount(0);
+    await expect(html(page)).toHaveClass(playing);
+    const { ends, veil } = await page.evaluate(() => {
+      const hero = document.querySelector(".hero")!;
+      const image = hero.querySelector(".hero-figure img")!;
+      let opacity = 1;
+      for (let el: Element | null = image; el; el = el.parentElement)
+        opacity *= Number(getComputedStyle(el).opacity);
+      return {
+        veil: 1 - opacity,
+        ends: hero
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.effect!.getComputedTiming().endTime)
+          .filter((end): end is number => typeof end === "number"),
+      };
+    });
+    expect(veil).toBe(0);
+    expect(ends.length).toBeGreaterThan(5);
+    expect(Math.round(Math.max(...ends))).toBeLessThanOrEqual(1200);
+    await expect(html(page)).not.toHaveClass(playing, { timeout: 4000 });
+    await page.reload({ waitUntil: "commit" });
+    await page.locator(".hero").waitFor();
+    await expect(html(page)).not.toHaveClass(playing);
   });
 
-  for (const way of ["button", "Escape", "wheel"])
+  for (const way of ["click", "Escape", "wheel"])
     test(`is skipped with ${way}`, async ({ page }) => {
-      // Sans l'app : rien d'autre ne peut fermer l'écran avant le geste.
+      // Le minuteur est coupé : seul le geste peut finir l'ouverture.
+      await page.addInitScript(() => {
+        const later = window.setTimeout;
+        window.setTimeout = ((run: TimerHandler, ms?: number) =>
+          ms === 1250 ? 0 : later(run, ms)) as typeof window.setTimeout;
+      });
       await page.goto("/fr", { waitUntil: "commit" });
-      await expect(intro(page)).toBeVisible();
-      if (way === "button")
-        await page.getByRole("button", { name: "Passer" }).click();
+      await page.locator(".hero").waitFor();
+      await expect(html(page)).toHaveClass(playing);
+      if (way === "click") await page.mouse.click(200, 300);
       else if (way === "Escape") await page.keyboard.press("Escape");
       else await page.mouse.wheel(0, 50);
-      await expect(intro(page)).toHaveCount(0, { timeout: 500 });
-      await expect(page.locator("#root")).not.toHaveAttribute("inert", "");
+      await expect(html(page)).not.toHaveClass(playing, { timeout: 1000 });
     });
 
   test("never plays with a direct link or reduced motion", async ({ page }) => {
     await page.goto("/fr#contact", { waitUntil: "commit" });
     await page.locator("#root").waitFor();
-    await expect(intro(page)).toHaveCount(0);
+    await expect(html(page)).not.toHaveClass(playing);
     await page.goto("about:blank");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/fr", { waitUntil: "commit" });
     await page.locator("#root").waitFor();
-    await expect(intro(page)).toHaveCount(0);
+    await expect(html(page)).not.toHaveClass(playing);
   });
+});
+
+test("hero: nothing ever covers the face, the button is on screen", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [375, 812],
+    [430, 932],
+    [768, 1024],
+    [1024, 768],
+    [1024, 1366],
+    [1280, 720],
+    [1440, 900],
+    [1792, 1120],
+    [2560, 1300],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ["/", "/fr"]) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
+      const problems = await page.evaluate(async () => {
+        await Promise.all(
+          document
+            .querySelector(".hero")!
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation.timeline === document.timeline)
+            .map((animation) => animation.finished),
+        );
+        const photo = document
+          .querySelector(".hero-figure")!
+          .getBoundingClientRect();
+        // La tête, cheveux et oreilles compris, en parts de la photo.
+        const face = {
+          left: photo.left + 0.345 * photo.width,
+          right: photo.left + 0.745 * photo.width,
+          top: photo.top + 0.02 * photo.height,
+          bottom: photo.top + 0.337 * photo.height,
+        };
+        const found: string[] = [];
+        if (face.left < 0 || face.right > innerWidth) found.push("coupé");
+        for (const el of document.querySelectorAll(
+          ".bar, .hero h1 .line > span, .hero-role, .hero-copy .button",
+        )) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = el.matches(".bar")
+            ? el.getBoundingClientRect()
+            : range.getBoundingClientRect();
+          if (
+            box.left < face.right &&
+            box.right > face.left &&
+            box.top < face.bottom &&
+            box.bottom > face.top
+          )
+            found.push(el.className || el.textContent!);
+        }
+        const button = document
+          .querySelector(".hero-copy .button")!
+          .getBoundingClientRect();
+        if (button.bottom > innerHeight) found.push("bouton sous le pli");
+        return found;
+      });
+      expect(problems, `${path} ${width}×${height}`).toEqual([]);
+    }
+  }
+});
+
+test("hero: the image stays when WebGL is refused or useless", async ({
+  page,
+  browser,
+}) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  const chunk = page.waitForResponse(/relief-.*\.js/);
+  await page.mouse.move(300, 300);
+  await page.mouse.move(400, 300);
+  await chunk;
+  await page.waitForTimeout(300);
+  await expect(page.locator(".hero-figure canvas")).toHaveCount(0);
+  await expect(page.locator(".hero-figure img")).toHaveCSS("opacity", "1");
+
+  // Téléphone : rien n'est téléchargé.
+  const phone = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const other = await phone.newPage();
+  const files: string[] = [];
+  other.on("request", (request) => files.push(request.url()));
+  await other.goto("/fr");
+  await other.touchscreen.tap(200, 300);
+  await other.waitForTimeout(300);
+  expect(files.filter((file) => file.includes("relief"))).toEqual([]);
+  await phone.close();
 });
 
 test("reduced motion: no sweep, a static list, everything shown", async ({

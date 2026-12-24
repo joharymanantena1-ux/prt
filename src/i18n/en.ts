@@ -24,8 +24,6 @@ export const en: Dict = {
   hero: {
     role: "Software Engineer",
     accent: "AI Enthusiast",
-    line: "I turn business needs into web and mobile applications.",
-    place: "Antananarivo, Madagascar · UTC+3",
     photoAlt: "Johary Manantena, Software Engineer · AI Enthusiast",
   },
   projects: {

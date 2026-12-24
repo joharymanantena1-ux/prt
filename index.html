@@ -6,7 +6,8 @@
     <script>
       /* `js` : les états cachés avant animation existent. Retirée si le site ne
          démarre pas, pour que tout reste lisible.
-         `intro` : l'écran d'ouverture, une fois par session. */
+         `intro` : l'ouverture du hero, 1,2 s, une fois par session. Elle joue
+         derrière le portrait et ne bloque rien ; un geste la termine. */
       (function () {
         var root = document.documentElement;
         root.classList.add("js");
@@ -36,6 +37,19 @@
           ) {
             sessionStorage.setItem("jm-intro", "1");
             root.classList.add("intro");
+            var ways = ["pointerdown", "keydown", "wheel", "touchmove"];
+            var end = function () {
+              root.classList.remove("intro");
+              ways.forEach(function (way) {
+                removeEventListener(way, end);
+              });
+            };
+            ways.forEach(function (way) {
+              addEventListener(way, end, { passive: true });
+            });
+            addEventListener("DOMContentLoaded", function () {
+              setTimeout(end, 1250);
+            });
           }
         } catch (e) {}
       })();
@@ -66,153 +80,9 @@
         }
       </style>
     </noscript>
-    <!-- Écran d'ouverture : 1,5 s. Le JM se trace (0 à 0,6 s), quatre blocs
-         citron couvrent l'écran (0,6 à 0,9 s), puis s'ouvrent sur le hero. -->
-    <style>
-      #intro {
-        display: none;
-      }
-      .intro #intro {
-        position: fixed;
-        inset: 0;
-        z-index: 100;
-        display: block;
-        overflow: hidden;
-      }
-      .intro-ground {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        background: #0f2a22;
-        animation: intro-out 0.01s 0.9s forwards;
-      }
-      .intro-ground svg {
-        width: min(56vw, 420px);
-        overflow: visible;
-        fill: transparent;
-        stroke: #d4f24a;
-        stroke-width: 12;
-        stroke-dasharray: 1;
-        animation: intro-fill 0.12s 0.48s forwards;
-      }
-      .intro-ground path {
-        animation: intro-draw 0.52s cubic-bezier(0.6, 0, 0.3, 1) backwards;
-      }
-      .intro-band {
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: calc(25% + 1px);
-        background: #d4f24a;
-        animation: intro-band 0.72s calc(0.6s + var(--i) * 0.025s) both;
-      }
-      #intro-skip {
-        position: absolute;
-        right: 20px;
-        bottom: 20px;
-        min-height: 44px;
-        padding: 0 16px;
-        border: 1px solid #eef3e6;
-        background: #0f2a22;
-        color: #eef3e6;
-        font:
-          500 16px "Inter",
-          sans-serif;
-        cursor: pointer;
-      }
-      #intro-skip:focus-visible {
-        outline: 2px solid #d4f24a;
-        outline-offset: 3px;
-      }
-      @keyframes intro-draw {
-        from {
-          stroke-dashoffset: 1;
-        }
-      }
-      @keyframes intro-fill {
-        to {
-          fill: #d4f24a;
-        }
-      }
-      @keyframes intro-out {
-        to {
-          visibility: hidden;
-        }
-      }
-      @keyframes intro-band {
-        0% {
-          transform: translateY(101%);
-          animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
-        }
-        32%,
-        44% {
-          transform: none;
-          animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
-        }
-        100% {
-          transform: translateY(-101%);
-        }
-      }
-    </style>
   </head>
   <body>
-    <div id="intro">
-      <div class="intro-ground">
-        <svg viewBox="26 -647 1639 657" aria-hidden="true">
-          <path
-            pathLength="1"
-            d="M473-253L473-647L606-647L606-244Q606-193 587.5-147Q569-101 532.5-65.5Q496-30 442.5-10Q389 10 318 10Q263 10 211.5-4Q160-18 119-46.5Q78-75 53-118.5Q28-162 26-221L152-221Q163-164 208.5-134.5Q254-105 318-105Q373-105 407-124.5Q441-144 457-177.5Q473-211 473-253Z"
-          />
-          <path
-            pathLength="1"
-            transform="translate(643 0)"
-            d="M210-647L548.6-115.3L889-647L1022-647L1022 0L889 0L889-411.3L624 0L475 0L210-409.5L210 0L77 0L77-647Z"
-          />
-        </svg>
-      </div>
-      <button id="intro-skip" type="button">Skip</button>
-      <i class="intro-band" style="--i: 0; left: 0"></i>
-      <i class="intro-band" style="--i: 1; left: 25%"></i>
-      <i class="intro-band" style="--i: 2; left: 50%"></i>
-      <i class="intro-band" style="--i: 3; left: 75%"></i>
-    </div>
     <div id="root"><!--app--></div>
-    <script>
-      (function () {
-        var html = document.documentElement;
-        var intro = document.getElementById("intro");
-        var root = document.getElementById("root");
-        if (!html.classList.contains("intro")) return intro.remove();
-        if (html.lang === "fr")
-          document.getElementById("intro-skip").textContent = "Passer";
-        var events = ["click", "keydown", "wheel", "touchmove"];
-        function end(event) {
-          if (
-            event &&
-            event.type === "keydown" &&
-            event.key !== "Escape" &&
-            event.key !== "Enter"
-          )
-            return;
-          html.classList.remove("intro");
-          root.inert = false;
-          intro.remove();
-          clearTimeout(guard);
-          events.forEach(function (name) {
-            removeEventListener(name, end);
-          });
-        }
-        root.inert = true;
-        var guard = setTimeout(end, 2600);
-        events.forEach(function (name) {
-          addEventListener(name, end, { passive: true });
-        });
-        intro.lastElementChild.addEventListener("animationend", function () {
-          end();
-        });
-      })();
-    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -70,7 +70,7 @@ export function head(
         name: "Johary Manantena",
         jobTitle: "Software Engineer",
         url: `${siteUrl}/`,
-        image: `${siteUrl}/images/johary-1200.webp`,
+        image: `${siteUrl}/images/portrait-1424.webp`,
         address: {
           "@type": "PostalAddress",
           addressLocality: "Antananarivo",

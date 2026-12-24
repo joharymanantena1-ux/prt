@@ -286,25 +286,6 @@ main > section {
   .bar-tools {
     gap: 20px;
   }
-  /* Sur le hero, la barre s'arrête au bord de la photo. */
-  html:not([data-zone]) .bar,
-  [data-zone="hero"] .bar {
-    width: calc(
-      var(--margin) + 7 *
-        ((100% - 2 * var(--margin) - 11 * var(--gutter)) / 12 + var(--gutter))
-    );
-  }
-  html:not([data-zone]) .bar-inner,
-  [data-zone="hero"] .bar-inner {
-    padding-right: var(--gutter);
-  }
-}
-/* Trop étroit pour la barre du hero, et le bouton du hero est juste dessous. */
-@media (min-width: 1024px) and (max-width: 1199px) {
-  html:not([data-zone]) .bar-contact,
-  [data-zone="hero"] .bar-contact {
-    display: none;
-  }
 }
 [data-zone="page"] .bar-contact {
   --fill: var(--text);
@@ -378,9 +359,88 @@ dialog::backdrop {
   color: var(--bg);
 }
 
-/* ── Hero ──────────────────────────────────────────────────────────────────── */
+/* ── Hero ────────────────────────────────────────────────────────────────────
+   Une scène, trois plans : fond forêt, JM ton sur ton, portrait détouré. Les
+   textes sont devant. En hauteur, le visage est en haut et les textes dessous,
+   sur un aplat ; en largeur, tout partage le même écran. Rien ne passe jamais
+   sur le visage : la photo commence sous la barre, les textes sous le menton
+   ou à sa gauche. */
 .hero {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
   padding-top: var(--bar);
+}
+.hero-stage {
+  position: relative;
+  flex: 1;
+  min-height: 210px;
+  margin-inline: calc(-1 * var(--margin));
+  overflow: hidden;
+}
+.hero-jm {
+  position: absolute;
+  top: 20px;
+  left: var(--margin);
+  width: calc(100% - 2 * var(--margin));
+  fill: var(--surface);
+}
+.hero-figure {
+  position: absolute;
+  top: 10px;
+  left: 57%;
+  height: 162%;
+  aspect-ratio: 1424 / 2168;
+  /* Le milieu du visage, pas celui de la photo. */
+  translate: -54.2% 0;
+  transform-origin: 54.2% 12%;
+}
+.hero-figure img,
+.hero-figure canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* Le portrait vivant se fond sur l'image, puis l'image s'efface dessous. */
+.hero-figure canvas {
+  opacity: 0;
+  transition: opacity 0.5s linear;
+}
+.hero-figure.is-live canvas {
+  opacity: 1;
+}
+.hero-figure.is-live img {
+  opacity: 0;
+  transition: opacity 0.01s 0.5s;
+}
+.hero-bands,
+.hero-shade,
+.hero-exit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.hero-bands {
+  display: none;
+}
+.hero-shade {
+  background: var(--bg);
+  opacity: 0;
+}
+/* Le bloc citron qui ouvre les projets, au défilement seulement. */
+.hero-exit {
+  top: 45%;
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: 0 100%;
+}
+.hero-copy {
+  position: relative;
+  margin-inline: calc(-1 * var(--margin));
+  padding: 24px var(--margin) 28px;
+  background: var(--surface);
 }
 .hero h1 {
   display: grid;
@@ -401,61 +461,26 @@ dialog::backdrop {
   display: block;
 }
 .hero-role {
-  margin-top: 28px;
+  margin-top: 18px;
   font: 700 clamp(1.375rem, 6.2vw, 1.875rem) / 1.15 var(--display);
   letter-spacing: -0.02em;
 }
 .hero-role > * {
   white-space: nowrap;
 }
-.hero-line {
-  max-width: 22em;
-  margin-top: 14px;
-  font-size: 1.125rem;
-  line-height: 1.5;
+.hero-copy .button {
+  margin-top: 22px;
 }
-.hero-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  margin-top: 28px;
-  color: var(--muted);
-}
-.hero-foot p {
-  font-size: 0.9375rem;
-}
-.hero-copy {
-  padding-block: 28px 36px;
-}
-.hero-photo {
-  position: relative;
-  aspect-ratio: 4 / 5;
-  margin-inline: calc(-1 * var(--margin));
-  overflow: hidden;
-  background: var(--surface);
-}
-.hero-photo img {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 104%;
-  object-fit: cover;
-  object-position: 50% 0;
-}
-/* Le bloc citron posé sur un visuel. Au repos il est déjà sorti : sans
-   animation, le visuel est simplement là. */
-.cover {
-  position: absolute;
-  inset: 0;
-  background: var(--accent);
-  transform: translateX(101%);
-}
-@media (min-width: 768px) and (max-width: 1023px) {
-  .hero-photo {
-    aspect-ratio: 1;
+/* Petit téléphone : le bouton reste au-dessus du pli. */
+@media (max-width: 767px) and (max-height: 640px) {
+  .hero-copy {
+    padding-block: 14px 18px;
+  }
+  .hero-role {
+    margin-top: 10px;
+  }
+  .hero-copy .button {
+    margin-top: 14px;
   }
 }
 @media (max-width: 559px) {
@@ -466,51 +491,62 @@ dialog::backdrop {
     display: none;
   }
 }
-@media (min-width: 1024px) {
+/* Même condition que PORTRAIT_SIZES, dans src/portrait.ts. */
+@media (min-width: 1024px) and (min-aspect-ratio: 5/4) {
   .hero {
-    padding-top: 0;
+    --tall: max(100svh, 600px);
+    height: var(--tall);
+    justify-content: flex-end;
   }
-  .hero-grid {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--gutter);
-    height: 100svh;
-    min-height: 600px;
+  .hero-stage {
+    position: absolute;
+    inset: var(--bar) 0 0;
+    margin: 0;
+  }
+  .hero-jm {
+    top: 4%;
+  }
+  .hero-figure {
+    top: 2%;
+    left: 69%;
+    height: calc(1.18 * var(--tall));
   }
   .hero-copy {
-    grid-column: 1 / span 7;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding-block: calc(var(--bar) + 24px) 48px;
+    padding-block: 0 48px;
+    background: none;
   }
-  .hero h1 {
-    font-size: min(
-      calc(
-        (
-            7 * (100cqw - 2 * var(--margin) - 11 * var(--gutter)) / 12 + 5 *
-              var(--gutter)
-          ) /
-          6.12
-      ),
-      26svh,
-      10.625rem
+  /* Même colonne que le visuel des projets, et jusqu'à son bord : le citron en
+     sort. */
+  .hero-exit {
+    bottom: calc(-1 * var(--bar));
+    left: calc(
+      var(--margin) + 4 *
+        ((100% - 2 * var(--margin) - 11 * var(--gutter)) / 12 + var(--gutter))
     );
   }
+  .hero h1 {
+    font-size: min(8.8cqw, 17svh, 11rem);
+  }
   .hero-role {
-    margin-top: clamp(20px, 4svh, 40px);
+    margin-top: clamp(14px, 2.6svh, 28px);
     font-size: clamp(1.5rem, 2.25vw, 2.125rem);
   }
-  .hero-photo {
-    grid-column: 8 / -1;
-    aspect-ratio: auto;
-    margin-left: 0;
+  .hero-copy .button {
+    margin-top: clamp(20px, 3.4svh, 36px);
   }
 }
 
 /* ── Projets ───────────────────────────────────────────────────────────────── */
 .projects {
   padding-top: var(--space);
+}
+/* Le bloc citron posé sur un visuel. Au repos il est déjà sorti : sans
+   animation, le visuel est simplement là. */
+.cover {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: translateX(101%);
 }
 .scene-head {
   display: flex;
@@ -1374,19 +1410,59 @@ dialog::backdrop {
 @media screen and (prefers-reduced-motion: no-preference) {
   .js .hero {
     --start: 0.1s;
+    --pace: 0.6s;
   }
+  /* Après le passage des blocs : jamais de texte clair sur le citron. */
   .js.intro .hero {
-    --start: 0.82s;
+    --start: 0.78s;
+    --pace: 0.36s;
   }
   .js .hero .line > span {
-    animation: rise 0.6s var(--start) var(--ease) backwards;
+    animation: rise var(--pace) var(--start) var(--ease) backwards;
   }
   .js .hero .line + .line > span {
-    animation-delay: calc(var(--start) + 0.08s);
+    animation-delay: calc(var(--start) + 0.05s);
   }
-  .js .hero .cover {
-    animation: slide-off 0.6s calc(var(--start) + 0.05s)
-      cubic-bezier(0.5, 0, 0.2, 1) backwards;
+  .js .hero-role,
+  .js .hero-copy .button {
+    animation: arrive var(--pace) calc(var(--start) + 0.04s) var(--ease)
+      backwards;
+  }
+  .js .hero-copy .button {
+    animation-delay: calc(var(--start) + 0.06s);
+  }
+  /* Ouverture, 1,2 s : le JM se trace en citron, quatre blocs passent derrière
+     le portrait et le laissent ton sur ton. */
+  .js.intro .hero-jm path {
+    stroke: var(--accent);
+    stroke-width: 10;
+    stroke-dasharray: 1;
+    animation:
+      draw 0.5s cubic-bezier(0.6, 0, 0.3, 1) backwards,
+      ink 0.68s step-end both;
+  }
+  .js.intro .hero-bands {
+    display: block;
+  }
+  .hero-bands i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(25% + 1px);
+    background: var(--accent);
+    animation: hero-band 0.68s calc(0.42s + var(--i, 0) * 0.025s) both;
+  }
+  .hero-bands i:nth-child(2) {
+    --i: 1;
+    left: 25%;
+  }
+  .hero-bands i:nth-child(3) {
+    --i: 2;
+    left: 50%;
+  }
+  .hero-bands i:nth-child(4) {
+    --i: 3;
+    left: 75%;
   }
   /* Avant son tour, la plaque est vide : le citron ne fait que passer. */
   .js .project-art:not([data-seen]) svg {
@@ -1409,10 +1485,36 @@ dialog::backdrop {
     animation: draw 1.2s 0.5s var(--ease) backwards;
   }
   @supports (animation-timeline: view()) {
-    .hero-photo img {
-      animation: drift linear both;
-      animation-timeline: view();
+    /* Sortie du hero : le portrait avance et s'assombrit, JM traîne, puis le
+       citron monte et ouvre les projets. */
+    .hero {
+      view-timeline: --hero block;
+    }
+    .hero-figure,
+    .hero-jm,
+    .hero-shade,
+    .hero-copy,
+    .hero-exit {
+      animation: linear both;
+      animation-timeline: --hero;
       animation-range: exit;
+    }
+    .hero-figure {
+      animation-name: advance;
+    }
+    .hero-jm {
+      animation-name: linger;
+    }
+    .hero-shade {
+      animation-name: darken;
+    }
+    .hero-copy {
+      animation-name: leave;
+      animation-range: exit 32% exit 56%;
+    }
+    .hero-exit {
+      animation-name: open;
+      animation-range: exit 48% exit 92%;
     }
   }
 }
@@ -1421,8 +1523,56 @@ dialog::backdrop {
     transform: translateY(125%);
   }
 }
-@keyframes slide-off {
+@keyframes arrive {
   from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes ink {
+  from {
+    fill: transparent;
+  }
+  to {
+    stroke: transparent;
+  }
+}
+@keyframes hero-band {
+  from {
+    transform: translateY(101%);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  36%,
+  46% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
+  }
+  to {
+    transform: translateY(-101%);
+  }
+}
+@keyframes advance {
+  to {
+    transform: scale(1.08);
+  }
+}
+@keyframes linger {
+  to {
+    transform: translateY(45%);
+  }
+}
+@keyframes darken {
+  to {
+    opacity: 0.6;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes open {
+  to {
     transform: none;
   }
 }
@@ -1447,14 +1597,6 @@ dialog::backdrop {
 @keyframes draw {
   from {
     stroke-dashoffset: 1;
-  }
-}
-@keyframes drift {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateY(4%);
   }
 }
 @media (prefers-reduced-motion: reduce) {

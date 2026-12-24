@@ -25,8 +25,6 @@ export const fr = {
   hero: {
     role: "Software Engineer",
     accent: "AI Enthusiast",
-    line: "Je transforme les besoins métier en applications web et mobiles.",
-    place: "Antananarivo, Madagascar · UTC+3",
     photoAlt: "Johary Manantena, Software Engineer · AI Enthusiast",
   },
   projects: {
