@@ -69,7 +69,6 @@ export default function HeroSection() {
         </p>
         <ContactLink className="is-solid" />
       </div>
-      <span className="hero-exit" aria-hidden="true" />
     </section>
   );
 }

@@ -426,8 +426,7 @@ dialog::backdrop {
   opacity: 0;
   transition: opacity 0.01s 0.5s;
 }
-.hero-shade,
-.hero-exit {
+.hero-shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -438,13 +437,6 @@ dialog::backdrop {
 .hero-shade {
   background: var(--bg);
   opacity: 0;
-}
-/* Le bloc citron qui ouvre les projets, au défilement seulement. */
-.hero-exit {
-  top: 45%;
-  background: var(--accent);
-  transform: scaleY(0);
-  transform-origin: 0 100%;
 }
 .hero-copy {
   position: relative;
@@ -529,15 +521,6 @@ dialog::backdrop {
   .hero-copy {
     padding-block: 0 48px;
     background: none;
-  }
-  /* Même colonne que le visuel des projets, et jusqu'à son bord : le citron en
-     sort. */
-  .hero-exit {
-    bottom: calc(-1 * var(--bar));
-    left: calc(
-      var(--margin) + 4 *
-        ((100% - 2 * var(--margin) - 11 * var(--gutter)) / 12 + var(--gutter))
-    );
   }
   .hero h1 {
     font-size: min(8.8cqw, 17svh, 11rem);
@@ -1848,13 +1831,12 @@ dialog::backdrop {
       animation-timeline: view();
       animation-range: entry 0% cover 45%;
     }
-    /* Sortie du hero : le portrait avance et s'assombrit, JM traîne, puis le
-       citron monte et ouvre les projets. */
+    /* Sortie du hero : le portrait avance et s'assombrit, JM traîne. */
     .hero {
       view-timeline: --hero block;
     }
     html:not([data-zone="page"], [data-zone="contact"])
-      :is(.hero-figure, .hero-jm, .hero-shade, .hero-copy, .hero-exit) {
+      :is(.hero-figure, .hero-jm, .hero-shade, .hero-copy) {
       animation: linear both;
       animation-timeline: --hero;
       animation-range: exit;
@@ -1871,10 +1853,6 @@ dialog::backdrop {
     html:not([data-zone="page"], [data-zone="contact"]) .hero-copy {
       animation-name: leave;
       animation-range: exit 32% exit 56%;
-    }
-    html:not([data-zone="page"], [data-zone="contact"]) .hero-exit {
-      animation-name: open;
-      animation-range: exit 48% exit 92%;
     }
   }
 }
@@ -1933,11 +1911,6 @@ dialog::backdrop {
 @keyframes leave {
   to {
     opacity: 0;
-  }
-}
-@keyframes open {
-  to {
-    transform: none;
   }
 }
 @keyframes settle {
