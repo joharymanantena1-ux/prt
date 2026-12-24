@@ -236,114 +236,6 @@ test("professional missions stay on the page, coursework lives in the modal", as
   await expect(missions.locator(".mission-row")).toHaveCount(5);
 });
 
-test("the academic modal opens, filters, traps focus and closes three ways", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  const modal = page.locator(".modal-academic");
-  const open = page.getByRole("button", {
-    name: "Voir mes projets académiques",
-  });
-  const close = page.getByRole("button", {
-    name: "Fermer les projets académiques",
-  });
-
-  await expect(modal).toBeHidden();
-  await open.click();
-  await expect(modal).toBeVisible();
-  await expect(modal.getByRole("heading", { level: 2 })).toHaveText(
-    "Projets académiques",
-  );
-  // Tout le détail vit dans la modale : thèmes, objectif, acquis, 31 projets.
-  await expect(modal.locator(".theme-block")).toHaveCount(5);
-  await expect(modal.locator(".theme-goal").first()).toContainText(
-    "Objectif :",
-  );
-  await expect(modal.locator(".theme-learned").first()).toContainText(
-    "Ce que j\u2019en retiens",
-  );
-  await expect(modal.locator(".archive-row")).toHaveCount(31);
-  // L'arrière-plan ne défile plus derrière la modale.
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe(
-    "hidden",
-  );
-
-  // Filtre par famille : six pastilles, dont « Toutes ».
-  const chips = modal.locator(".filter-chips button");
-  await expect(chips).toHaveCount(6);
-  await expect(chips.first()).toHaveAttribute("aria-pressed", "true");
-  await chips.nth(1).click();
-  await expect(chips.nth(1)).toHaveAttribute("aria-pressed", "true");
-  await expect(modal.locator(".archive-row")).toHaveCount(7);
-  await expect(modal.locator(".theme-block")).toHaveCount(1);
-  await chips.first().click();
-  await expect(modal.locator(".archive-row")).toHaveCount(31);
-
-  // Recherche propre à la modale.
-  const search = modal.getByRole("searchbox");
-  await search.fill("Huffman");
-  await expect(modal.locator(".archive-row")).toHaveCount(1);
-  await modal.locator(".archive-row summary").click();
-  await expect(modal.locator(".archive-row")).toContainText("compression");
-  await search.fill("aucun-projet");
-  await expect(modal.locator(".archive-empty")).toBeVisible();
-  await expect(modal.locator('[role="status"]')).toContainText("0 projets");
-  await search.fill("");
-
-  // Le focus reste dans la modale.
-  await close.focus();
-  await page.keyboard.press("Shift+Tab");
-  expect(
-    await page.evaluate(
-      () => document.activeElement?.closest("dialog") !== null,
-    ),
-  ).toBe(true);
-
-  // 1. Échap
-  await page.keyboard.press("Escape");
-  await expect(modal).toBeHidden();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
-  await expect(open).toBeFocused();
-
-  // 2. le bouton de fermeture
-  await open.click();
-  await expect(modal).toBeVisible();
-  await close.click();
-  await expect(modal).toBeHidden();
-
-  // 3. le clic sur le fond
-  await open.click();
-  await expect(modal).toBeVisible();
-  await page.mouse.click(6, 6);
-  await expect(modal).toBeHidden();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
-});
-
-test("the academic modal fills the screen on mobile", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Voir mes projets académiques" })
-    .click();
-  const modal = page.locator(".modal-academic");
-  await expect(modal).toBeVisible();
-  const box = (await modal.boundingBox())!;
-  expect(box.width).toBe(390);
-  expect(box.height).toBeGreaterThan(820);
-  // L'en-tête et la fermeture restent visibles quand on parcourt la liste.
-  await modal.locator(".modal-body").evaluate((el) => el.scrollBy(0, 1200));
-  await expect(
-    page.getByRole("button", { name: "Fermer les projets académiques" }),
-  ).toBeInViewport();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBe(true);
-});
-
 test("language and theme persist; English and light mode fit the narrowest screen", async ({
   page,
 }) => {
@@ -874,19 +766,6 @@ for (const width of [390, 1440]) {
         .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
         .analyze();
       expect(audit.violations).toEqual([]);
-
-      // La modale, une fois ouverte, est auditée à part (le reste de la page
-      // est inerte, axe n'y verrait plus rien).
-      await page
-        .getByRole("button", { name: "Voir mes projets académiques" })
-        .click();
-      await expect(page.locator(".modal-academic")).toBeVisible();
-      const modalAudit = await new AxeBuilder({ page })
-        .include(".modal-academic")
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-        .analyze();
-      expect(modalAudit.violations).toEqual([]);
-      await page.keyboard.press("Escape");
 
       // La modale d'étude de cas, auditée de même.
       await page.locator(".showcase-open").first().focus();

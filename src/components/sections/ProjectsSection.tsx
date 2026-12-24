@@ -6,7 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import { ArrowUpRight, GraduationCap } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useT, tx } from "@/i18n";
 import { caseStudies, caseStudyProject } from "@/data/caseStudies";
 import { clientMarks } from "@/data/brandMarks";
@@ -21,14 +21,9 @@ import Lines from "@/components/motion/Lines";
 const ShowcaseArt = lazy(() => import("@/components/ShowcaseArt"));
 const loadCaseModal = () => import("@/components/CaseStudyModal");
 const CaseStudyModal = lazy(loadCaseModal);
-/* Les 31 projets de formation ne sont chargés qu'à l'ouverture de la modale. */
-const AcademicModal = lazy(() => import("@/components/AcademicModal"));
 
 export default function ProjectsSection() {
   const { lang } = useT();
-  /* `null` tant que la modale n'a jamais été ouverte : le module reste hors du
-     premier chargement. */
-  const [archiveOpen, setArchiveOpen] = useState<boolean | null>(null);
   const [caseOpen, setCaseOpen] = useState<number | null>(null);
   /* Monté une fois ouvert, puis gardé : la modale se referme sans se démonter. */
   const [caseEverOpened, setCaseEverOpened] = useState(false);
@@ -39,7 +34,7 @@ export default function ProjectsSection() {
      sous une modale. Trois SVG animés repeints ensemble faisaient tomber le
      desktop à ~40 fps sous CPU ×4. Une lecture par frame, au défilement. */
   const showcase = useRef<HTMLOListElement>(null);
-  const modalOpen = caseOpen !== null || archiveOpen === true;
+  const modalOpen = caseOpen !== null;
   useEffect(() => {
     const list = showcase.current;
     if (!list) return;
@@ -191,33 +186,6 @@ export default function ProjectsSection() {
           </div>
         </div>
         <MissionList />
-        {/* La formation quitte le flux de la page : un bouton, puis une modale. */}
-        <div className="academic-cta">
-          <p>
-            {lang === "fr"
-              ? "31 projets de formation — Licence Informatique, IT-University."
-              : "31 coursework projects — Computer Science degree, IT-University."}
-          </p>
-          <button
-            type="button"
-            className="academic-open"
-            onClick={() => setArchiveOpen(true)}
-          >
-            <GraduationCap size={18} aria-hidden="true" />
-            {lang === "fr"
-              ? "Voir mes projets académiques"
-              : "View my academic projects"}
-            <ArrowUpRight size={18} aria-hidden="true" />
-          </button>
-        </div>
-        {archiveOpen !== null && (
-          <Suspense fallback={null}>
-            <AcademicModal
-              open={archiveOpen}
-              onClose={() => setArchiveOpen(false)}
-            />
-          </Suspense>
-        )}
       </div>
       {caseEverOpened && (
         <Suspense fallback={null}>

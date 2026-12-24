@@ -326,5 +326,3 @@ export const professionalProjects: Project[] = [
     category: "Cloud",
   },
 ];
-
-// ─── PROJETS ACADÉMIQUES ──────────────────────────────────────────────────────
