@@ -1,6 +1,7 @@
-import { Component, useEffect, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { LanguageProvider, useT } from "@/i18n";
 import { dicts, type Route } from "@/i18n/routes";
+import { watchPace } from "@/motion/pace";
 import CookieConsent from "@/components/CookieConsent";
 import Footer from "@/components/Footer";
 import Navigation from "@/components/Navigation";
@@ -54,11 +55,17 @@ function Page() {
   );
 }
 
+/* Avant les effets de toutes les sections ; au build, il n'y a pas de page. */
+const useFirst = import.meta.env.SSR ? useEffect : useLayoutEffect;
+
 export default function App({ route }: { route: Route }) {
-  // Le script d'index.html attend ce signal pour garder les animations.
-  useEffect(() => {
+  // Le script d'index.html attend ce signal pour garder les animations. Après
+  // 4 s il a renoncé : la page reprend sa mise en page avant toute mesure.
+  useFirst(() => {
     window.dispatchEvent(new Event("app-ready"));
+    document.documentElement.classList.add("js");
   }, []);
+  useEffect(watchPace, []);
   return (
     <CrashGuard>
       <LanguageProvider initial={route}>
