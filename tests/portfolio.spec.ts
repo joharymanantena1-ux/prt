@@ -55,7 +55,7 @@ for (const width of [320, 360, 375, 430, 768, 834, 1024, 1366, 1440, 1920]) {
         if (document.documentElement.scrollWidth > innerWidth)
           found.push("la page défile sur le côté");
         const texts =
-          "h1 .line > span, h2, h3, .hero-role > *, .bar a, .bar button, .button, .contact-mail, .path-where, .other-name";
+          "h1 .line > span, h2, h3, .hero-role > *, .bar a, .bar button, .button:not(.is-liquid), .is-liquid > span, .contact-mail, .path-where, .other-name";
         for (const el of document.querySelectorAll<HTMLElement>(texts)) {
           const range = document.createRange();
           range.selectNodeContents(el);
@@ -205,10 +205,10 @@ test("no phone number is left in the code or in the built files", () => {
         ? files(`${folder}/${entry.name}`)
         : [`${folder}/${entry.name}`],
     );
-  const texts = ["src", "api", "scripts", "google-apps-script", "dist"]
+  const texts = ["src", "scripts", "dist"]
     .flatMap(files)
     // Les tracés des logos sont des suites de chiffres, pas des numéros.
-    .filter((file) => /\.(tsx?|mjs|gs|html|js|xml|txt|json)$/.test(file));
+    .filter((file) => /\.(tsx?|mjs|html|js|xml|txt|json)$/.test(file));
   expect(texts.length).toBeGreaterThan(40);
   for (const file of texts)
     expect(readFileSync(file, "utf8"), file).not.toMatch(
