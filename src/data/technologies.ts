@@ -33,7 +33,7 @@ export const technologies: [Technology[], Technology[]] = [
     { name: "Python", logo: python, width: 50, height: 60 },
     { name: "Laravel", logo: laravel, width: 65, height: 67 },
     { name: "MySQL", logo: mysql, width: 65, height: 64 },
-    { name: "Docker", logo: docker, width: 67, height: 41 },
+    { name: "Docker", logo: docker, width: 65, height: 51 },
     { name: "Shopify", logo: shopify, width: 50, height: 57 },
   ],
   [

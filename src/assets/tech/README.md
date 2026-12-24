@@ -15,7 +15,7 @@ margin removed from the `viewBox`. Collected on 2026-12-24.
 | laravel             | laravel.com, `img/logomark.min.svg`                                                             |
 | spring-boot         | spring.io/projects/spring-boot, `spring-boot.svg`                                               |
 | postgresql          | wiki.postgresql.org, `PostgreSQL_logo.3colors.svg`                                              |
-| docker              | docker.com media resources, `docker-mark-ether.svg`                                             |
+| docker              | docker.com logo guide, `logo-guide-logos-1.svg`, the whale without the word                     |
 | shopify             | shopify.com/brand-assets, shopping bag, full color                                              |
 | n8n                 | n8n brand guidelines, `n8n-symbol-accent.svg`                                                   |
 | symfony, mysql, aws | Devicon 2.18.0 (MIT)                                                                            |
