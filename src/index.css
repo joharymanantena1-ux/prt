@@ -1071,54 +1071,99 @@ dialog::backdrop {
 .skills {
   padding-block: var(--space);
 }
-.band {
-  position: relative;
-  margin: 32px calc(-1 * var(--margin)) 0;
-  padding-block: 20px;
-  overflow: hidden;
-  border-block: 1px solid var(--rule);
-}
-.band-track {
+.skills-head {
   display: flex;
-  width: max-content;
-  animation: band 75s linear infinite;
+  align-items: center;
+  justify-content: space-between;
+}
+/* État final : une grille fixe et complète. Le défilement est plus bas, dans
+   les animations. Sur téléphone, la première rangée porte tous les logos. */
+.band {
+  --case: 88px;
+  --gap: 16px;
+  margin-top: 40px;
 }
 .band ul {
   display: flex;
+  flex-wrap: wrap;
+  gap: 28px var(--gap);
+}
+.tech {
   flex: none;
+  width: var(--case);
+  text-align: center;
 }
-.band li {
-  padding-right: 1.1em;
-  font: 700 clamp(1.875rem, 4.4vw, 4rem) / 1.2 var(--display);
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-.band-toggle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+.tech-case {
+  position: relative;
   display: grid;
   place-items: center;
-  width: calc(var(--margin) + 44px);
-  background: var(--bg);
+  height: var(--case);
+  background: var(--text);
 }
-.band-toggle:focus-visible {
-  outline-offset: -4px;
+/* Bordure prête, seule son opacité change. */
+.tech-case::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--accent);
+  opacity: 0;
 }
-.band[data-paused] .band-track,
-.band[data-offscreen] .band-track,
-.band:focus-within .band-track {
-  animation-play-state: paused;
+.tech-case img {
+  width: calc(var(--w) / 120 * var(--case));
+  height: calc(var(--h) / 120 * var(--case));
 }
-@media (hover: hover) {
-  .band:hover .band-track {
-    animation-play-state: paused;
+.tech-name {
+  display: block;
+  margin-top: 10px;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.band-row + .band-row,
+.tech[aria-hidden],
+.band-toggle {
+  display: none;
+}
+.band-toggle {
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--rule);
+}
+@media (min-width: 768px) {
+  .band {
+    --case: 120px;
+    --gap: max(24px, 1.9vw);
+    margin-top: 56px;
+  }
+  .band-row + .band-row {
+    display: block;
+    margin-top: 32px;
+  }
+  .tech.is-phone {
+    display: none;
   }
 }
-@keyframes band {
-  to {
-    transform: translate3d(-50%, 0, 0);
+@media (hover: hover) and (pointer: fine) {
+  .band-toggle:hover {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .tech-case,
+  .tech-case img {
+    transition: transform 0.3s var(--ease);
+  }
+  .tech-case::after {
+    transition: opacity 0.2s;
+  }
+  .tech:hover .tech-case {
+    transform: translateY(-6px);
+  }
+  .tech:hover .tech-case::after {
+    opacity: 1;
+  }
+  .tech:hover img {
+    transform: scale(1.08);
   }
 }
 
@@ -1474,6 +1519,42 @@ dialog::backdrop {
   .js .project .project-art[data-seen] svg {
     animation: appear 0.6s step-end;
   }
+  /* Logos : deux rangées en sens opposés, une seule sur téléphone. La liste est
+     répétée, et avance d'exactement une liste : la boucle est sans saut. */
+  .js .band {
+    margin-inline: calc(-1 * var(--margin));
+    overflow: hidden;
+    padding-top: 10px;
+  }
+  .js .band ul {
+    --count: 16;
+    flex-wrap: nowrap;
+    width: max-content;
+    animation: band 64s linear infinite;
+  }
+  .js .tech[aria-hidden]:not(.is-phone) {
+    display: block;
+  }
+  .js .band-toggle {
+    display: grid;
+  }
+  .js .band[data-offscreen] ul {
+    animation-play-state: paused;
+  }
+  @media (max-width: 767px) {
+    .js .tech.is-phone[aria-hidden] {
+      display: block;
+    }
+  }
+  @media (min-width: 768px) {
+    .js .band ul {
+      --count: 8;
+      animation-duration: 48s;
+    }
+    .js .band-row + .band-row ul {
+      animation-direction: reverse;
+    }
+  }
   .js .contact-step i {
     transform-origin: 100% 0;
     transition: transform 0.6s cubic-bezier(0.5, 0, 0.2, 1);
@@ -1516,6 +1597,11 @@ dialog::backdrop {
       animation-name: open;
       animation-range: exit 48% exit 92%;
     }
+  }
+}
+@keyframes band {
+  to {
+    transform: translateX(calc(-1 * var(--count) * (var(--case) + var(--gap))));
   }
 }
 @keyframes rise {
@@ -1604,21 +1690,5 @@ dialog::backdrop {
   ::before,
   ::after {
     transition-duration: 0.01ms !important;
-  }
-  /* Le bandeau devient une liste complète, sans copie ni bouton. */
-  .band {
-    padding-inline: var(--margin);
-  }
-  .band-track {
-    width: auto;
-    animation: none;
-  }
-  .band ul {
-    flex: 1;
-    flex-wrap: wrap;
-  }
-  .band ul[aria-hidden],
-  .band-toggle {
-    display: none;
   }
 }

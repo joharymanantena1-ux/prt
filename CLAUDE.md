@@ -45,8 +45,11 @@ the owner, and a test checks it.
 
 - [src/i18n/fr.ts](src/i18n/fr.ts) and [en.ts](src/i18n/en.ts): interface text. `en.ts`
   must have the same shape, TypeScript checks it.
-- [src/data/projects.ts](src/data/projects.ts): the three projects of the scene, the
-  twelve others and the list of technologies.
+- [src/data/projects.ts](src/data/projects.ts): the three projects of the scene and the
+  twelve others.
+- [src/data/technologies.ts](src/data/technologies.ts): the sixteen logos and their
+  size. Files are the brands' originals, never redrawn or recolored: sources in
+  [src/assets/tech/README.md](src/assets/tech/README.md).
 - [src/contact.ts](src/contact.ts): email, phone, profiles.
 - Client logos are alpha masks made by
   [generate-logo-masks.mjs](scripts/generate-logo-masks.mjs).

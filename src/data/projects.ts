@@ -244,23 +244,3 @@ export const otherProjects: OtherProject[] = [
     url: "https://www.laced.com",
   },
 ];
-
-/** Bandeau des compétences : technologies réellement utilisées. */
-export const technologies = [
-  "TypeScript",
-  "JavaScript",
-  "React",
-  "React Native",
-  "Node.js",
-  "GraphQL",
-  "Python",
-  "Laravel",
-  "Symfony",
-  "Spring Boot",
-  "MySQL",
-  "PostgreSQL",
-  "Docker",
-  "AWS",
-  "Shopify",
-  "n8n",
-];

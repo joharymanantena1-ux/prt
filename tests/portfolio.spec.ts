@@ -387,26 +387,96 @@ test("other projects: five, then all, with a preview under the mouse", async ({
   await expect(page.locator(".preview")).not.toHaveAttribute("data-on", "");
 });
 
-test("the skills band stops on hover, focus and with its button", async ({
-  page,
-}) => {
+test("the logos: sixteen names read once, all files load", async ({ page }) => {
+  for (const [width, rows] of [
+    [375, 1],
+    [768, 2],
+    [1440, 2],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/fr");
+    await page.locator(".band").scrollIntoViewIfNeeded();
+    await expect(page.locator(".band ul:visible")).toHaveCount(rows);
+    const names = await page
+      .locator(".tech:not([aria-hidden]):visible .tech-name")
+      .allTextContents();
+    expect(new Set(names).size).toBe(16);
+    expect(names).toHaveLength(16);
+    await expect
+      .poll(() =>
+        page
+          .locator(".tech:not([aria-hidden]):visible img")
+          .evaluateAll((all) =>
+            all.every((el) => (el as HTMLImageElement).naturalWidth > 0),
+          ),
+      )
+      .toBe(true);
+    // La boucle avance d'exactement une liste, et couvre toujours l'écran.
+    const loop = await page
+      .locator(".band ul:visible")
+      .first()
+      .evaluate((list) => {
+        const shown = [...list.children].filter(
+          (el) => el.getBoundingClientRect().width,
+        );
+        const name = shown[0].textContent;
+        const again = shown.findIndex(
+          (el, index) => index && el.textContent === name,
+        );
+        const left = (el: Element) => el.getBoundingClientRect().left;
+        const box = getComputedStyle(list);
+        const probe = document.createElement("i");
+        probe.style.cssText = `position:absolute;width:calc(${box.getPropertyValue("--count")} * (${box.getPropertyValue("--case")} + ${box.getPropertyValue("--gap")}))`;
+        document.body.append(probe);
+        const move = probe.getBoundingClientRect().width;
+        probe.remove();
+        return {
+          period: left(shown[again]) - left(shown[0]),
+          move,
+          spare: list.scrollWidth - move - innerWidth,
+        };
+      });
+    expect(Math.abs(loop.period - loop.move)).toBeLessThan(0.5);
+    expect(loop.spare).toBeGreaterThan(0);
+  }
+});
+
+test("the logos stop on hover, focus and with the button", async ({ page }) => {
   await page.goto("/fr");
-  const track = page.locator(".band-track");
-  const state = (value: string) =>
-    expect(track).toHaveCSS("animation-play-state", value);
+  const rate = (row: number) =>
+    page
+      .locator(".band ul")
+      .nth(row)
+      .evaluate((list) => list.getAnimations()[0].playbackRate);
+  const button = (name: string) => page.getByRole("button", { name });
   await page.locator(".band").scrollIntoViewIfNeeded();
   await page.mouse.move(5, 5);
-  await state("running");
-  await page.locator(".band ul").first().hover({ force: true });
-  await state("paused");
+  await expect.poll(() => rate(0)).toBe(1);
+  await page.locator(".band-row").first().locator("li").nth(3).hover({
+    force: true,
+  });
+  await expect.poll(() => rate(0)).toBe(0);
+  expect(await rate(1)).toBe(1);
   await page.mouse.move(5, 5);
-  await state("running");
-  await page.getByRole("button", { name: "Mettre en pause" }).focus();
-  await state("paused");
+  await expect.poll(() => rate(0)).toBe(1);
+  // Au clavier : le focus met en pause, Entrée garde la pause, puis relance.
+  await page.locator(".bar a").first().focus();
+  await page.keyboard.press("Tab");
+  await button("Mettre en pause").focus();
+  await expect.poll(() => rate(1)).toBe(0);
   await page.keyboard.press("Enter");
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await state("paused");
-  await expect(page.getByRole("button", { name: "Relancer" })).toBeVisible();
+  await expect(button("Relancer")).toBeVisible();
+  expect(await rate(0)).toBe(0);
+  await button("Relancer").click();
+  await expect.poll(() => rate(0)).toBe(1);
+  // Hors de l'écran, tout est arrêté.
+  await scrollTo(page, 0);
+  await expect(page.locator(".band")).toHaveAttribute("data-offscreen", "");
+  await expect(page.locator(".band ul").first()).toHaveCSS(
+    "animation-play-state",
+    "paused",
+  );
 });
 
 test.describe("opening", () => {
@@ -591,8 +661,12 @@ test("reduced motion: no sweep, a static list, everything shown", async ({
   await page.locator(".language").click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   expect(await page.title()).not.toBe("sweep");
-  await expect(page.locator(".band ul:visible")).toHaveCount(1);
-  await expect(page.locator(".band-track")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".tech:visible")).toHaveCount(16);
+  await expect(page.locator(".band ul").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(page.locator(".band-toggle")).toBeHidden();
 });
 
 test.describe("cookies", () => {
