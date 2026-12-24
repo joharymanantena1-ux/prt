@@ -984,10 +984,8 @@ dialog::backdrop {
     & .project:last-child .project-card {
       transform: translateX(112cqw) scale(0.78);
     }
-    & .plane,
-    & .project-dim {
-      will-change: transform;
-    }
+    /* Les deux plans restent dans la couche de leur carte : une couche chacun
+       coûtait trop cher sans carte graphique. */
     & .project-dim {
       will-change: opacity;
     }
