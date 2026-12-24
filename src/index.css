@@ -612,7 +612,18 @@ dialog::backdrop {
   gap: 12px;
 }
 .gallery-curve {
+  position: relative;
+  display: block;
   width: 72px;
+}
+.gallery-done {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform: translateX(-66.7%);
+}
+.gallery-done svg {
+  transform: translateX(66.7%);
 }
 .gallery-curve path {
   fill: none;
@@ -620,13 +631,15 @@ dialog::backdrop {
   stroke-linecap: round;
   stroke-width: 4;
 }
-.gallery-curve .is-done {
+.gallery-curve .gallery-done path {
   stroke: var(--accent);
-  stroke-dasharray: 1 2;
-  stroke-dashoffset: 0.6667;
 }
 .gallery-count {
-  min-width: 2.4em;
+  /* Taille fixe et isolée : changer de chiffre ne remet pas la page en page. */
+  contain: strict;
+  width: 2.2em;
+  height: 1.55em;
+  white-space: nowrap;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -664,6 +677,13 @@ dialog::backdrop {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+.plane svg {
+  width: 100%;
+  height: 100%;
+}
+.shot {
+  display: none;
 }
 .project-text {
   position: relative;
@@ -738,10 +758,10 @@ dialog::backdrop {
     gap: 8px;
   }
   .gallery-curve {
-    width: clamp(28px, 13vw - 6px, 72px);
+    width: clamp(22px, 26vw - 62px, 72px);
   }
   .gallery-count {
-    min-width: 0;
+    width: 2em;
   }
   .project-card {
     aspect-ratio: 1;
@@ -829,6 +849,46 @@ dialog::backdrop {
     }
     & .project-dim {
       will-change: opacity;
+    }
+    & .project h3 span,
+    & .gallery-done,
+    & .gallery-done svg {
+      will-change: transform;
+    }
+    & .project-rest {
+      will-change: opacity;
+    }
+    /* Les images tiennent la place des dessins, sauf pendant leur animation.
+       Cadrages : CROP, dans components/projects/shots.ts. */
+    & .shot {
+      --art: min(var(--wide), var(--high) * 1.6);
+      position: absolute;
+      bottom: 0;
+      left: calc(50% + var(--art) * (var(--x) / 640 - 0.5));
+      width: calc(var(--art) * var(--w) / 640);
+    }
+    & .shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    & .is-back .shot {
+      --x: 40;
+      --w: 476;
+    }
+    & .is-front .shot {
+      --x: 368;
+      --w: 248;
+    }
+    & .gallery[data-shots] {
+      & .project:not([data-live]) svg,
+      & .project[data-seen] .shot.is-start {
+        display: none;
+      }
+      & .project:not([data-seen]) .shot.is-start,
+      & .project[data-seen]:not([data-live]) .shot.is-end {
+        display: block;
+      }
     }
     & .project-text {
       --row: max(var(--wide), 800px);
@@ -1715,16 +1775,16 @@ dialog::backdrop {
   .js .project:not([data-seen]) .a-route:not(.is-still) {
     stroke-dashoffset: 1;
   }
-  .js .project[data-seen] .pop {
+  .js .project[data-live] .pop {
     animation: settle 0.6s var(--d) var(--ease) backwards;
   }
-  .js .project[data-seen] .fill {
+  .js .project[data-live] .fill {
     animation: fill 0.7s var(--d) var(--ease) backwards;
   }
-  .js .project[data-seen] .a-route:not(.is-still) {
+  .js .project[data-live] .a-route:not(.is-still) {
     animation: draw 1.6s 0.2s linear backwards;
   }
-  .js .project[data-seen] .a-shuttle {
+  .js .project[data-live] .a-shuttle {
     animation: ride 1.32s 0.2s linear backwards;
   }
   /* Logos : deux rangées en sens opposés, une seule sur téléphone. La liste est
@@ -1783,7 +1843,7 @@ dialog::backdrop {
   }
   @supports (animation-timeline: view()) {
     /* Le citron monte au rythme du scroll, depuis un simple liseré. */
-    .is-contact .wave-rise {
+    .is-contact:not([data-offscreen]) .wave-rise {
       animation: rise-wave linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 45%;
@@ -1793,29 +1853,26 @@ dialog::backdrop {
     .hero {
       view-timeline: --hero block;
     }
-    .hero-figure,
-    .hero-jm,
-    .hero-shade,
-    .hero-copy,
-    .hero-exit {
+    html:not([data-zone="page"], [data-zone="contact"])
+      :is(.hero-figure, .hero-jm, .hero-shade, .hero-copy, .hero-exit) {
       animation: linear both;
       animation-timeline: --hero;
       animation-range: exit;
     }
-    .hero-figure {
+    html:not([data-zone="page"], [data-zone="contact"]) .hero-figure {
       animation-name: advance;
     }
-    .hero-jm {
+    html:not([data-zone="page"], [data-zone="contact"]) .hero-jm {
       animation-name: linger;
     }
-    .hero-shade {
+    html:not([data-zone="page"], [data-zone="contact"]) .hero-shade {
       animation-name: darken;
     }
-    .hero-copy {
+    html:not([data-zone="page"], [data-zone="contact"]) .hero-copy {
       animation-name: leave;
       animation-range: exit 32% exit 56%;
     }
-    .hero-exit {
+    html:not([data-zone="page"], [data-zone="contact"]) .hero-exit {
       animation-name: open;
       animation-range: exit 48% exit 92%;
     }

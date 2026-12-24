@@ -5,7 +5,7 @@ import { projects, type Project } from "@/data/projects";
 import ProjectArt from "@/components/projects/ProjectArt";
 import { CURVE } from "@/components/projects/ribbon";
 import { isPlainClick } from "@/motion/media";
-import { useGallery } from "@/motion/useGallery";
+import { useGallery, useShots } from "@/motion/useGallery";
 
 const THREAD = "M3 15C15 15 17 5 32 5S49 15 64 15 81 5 93 5";
 
@@ -20,6 +20,7 @@ export default function ProjectGallery({
 }) {
   const { t, lang } = useT();
   const root = useRef<HTMLDivElement>(null);
+  const shots = useShots(root, lang);
   const latest = useRef(onOpen);
   latest.current = onOpen;
   useGallery(
@@ -50,10 +51,16 @@ export default function ProjectGallery({
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
             <span className="gallery-mark" aria-hidden="true">
-              <svg className="gallery-curve" viewBox="0 0 96 20">
-                <path d={THREAD} />
-                <path className="is-done" d={THREAD} pathLength={1} />
-              </svg>
+              <span className="gallery-curve">
+                <svg viewBox="0 0 96 20">
+                  <path d={THREAD} />
+                </svg>
+                <span className="gallery-done">
+                  <svg viewBox="0 0 96 20">
+                    <path d={THREAD} />
+                  </svg>
+                </span>
+              </span>
               <span className="gallery-count">1 / {projects.length}</span>
             </span>
             <button type="button" aria-label={t.projects.nextProject}>
@@ -70,7 +77,7 @@ export default function ProjectGallery({
               data-on={index ? undefined : ""}
             >
               <div className="project-card">
-                <ProjectArt kind={project.key} lang={lang} />
+                <ProjectArt kind={project.key} lang={lang} shots={shots} />
                 <span className="project-dim" aria-hidden="true" />
               </div>
               <div className="project-text">

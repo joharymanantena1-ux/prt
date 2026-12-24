@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { place } from "@/components/projects/ribbon";
 import { onFrame, stop } from "./ticker";
 
@@ -30,6 +30,49 @@ const toRun = (at: number) => {
   );
 };
 
+/* Durée du plus long dessin, retards compris (index.css). */
+const PLAY = 2300;
+
+/** Charge et décode les images des dessins quand le navigateur est libre, bien
+ *  avant l'arrivée dans la section. Sans elles, les dessins restent en SVG. */
+export function useShots(root: RefObject<HTMLElement>, lang: string) {
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => {
+    if (wanted) return;
+    const stage = window.matchMedia(STAGE);
+    let idle = 0;
+    const later: (task: () => void, options?: IdleRequestOptions) => number =
+      window.requestIdleCallback ?? ((task) => window.setTimeout(task, 300));
+    const ask = () => {
+      if (stage.matches && document.readyState === "complete")
+        idle = later(() => setWanted(true), { timeout: 2000 });
+    };
+    ask();
+    window.addEventListener("load", ask);
+    stage.addEventListener("change", ask);
+    return () => {
+      window.removeEventListener("load", ask);
+      stage.removeEventListener("change", ask);
+      window.cancelIdleCallback?.(idle);
+    };
+  }, [wanted]);
+  useEffect(() => {
+    const el = root.current;
+    if (!wanted || !el) return;
+    let current = true;
+    const images = [...el.querySelectorAll<HTMLImageElement>(".shot img")];
+    Promise.all(images.map((image) => image.decode())).then(
+      () => current && el.setAttribute("data-shots", ""),
+      () => undefined,
+    );
+    return () => {
+      current = false;
+      el.removeAttribute("data-shots");
+    };
+  }, [root, wanted, lang]);
+  return wanted;
+}
+
 /**
  * La galerie des projets. Sur grand écran, le défilement de la page fait
  * glisser les cartes le long du ruban ; ailleurs, la liste défile au doigt.
@@ -47,7 +90,8 @@ export function useGallery(
       el.querySelector<T>(name)!;
     const list = find<HTMLElement>("ol");
     const count = find(".gallery-count");
-    const curve = find<SVGPathElement>(".gallery-curve .is-done");
+    const done = find<HTMLElement>(".gallery-done");
+    const line = done.firstElementChild as SVGElement;
     const said = find(".gallery-said");
     const buttons = [
       ...el.querySelectorAll<HTMLButtonElement>(".gallery-tools button"),
@@ -70,14 +114,36 @@ export function useGallery(
     const last = items.length - 1;
     const stage = window.matchMedia(STAGE);
     const motion = window.matchMedia(MOTION);
+    /* Mesures prises une fois, puis à chaque changement de taille : aucune
+       lecture de mise en page pendant le mouvement. */
     let width = 0;
+    let screen = 1;
+    let top = 0;
+    let height = 0;
+    let scrolled = 0;
     let goal = 0;
     let now = 0;
     let time = 0;
     let shown = -1;
 
+    /* N'écrit que ce qui change : une carte posée ne coûte rien. */
+    const written = new Map<HTMLElement | SVGElement, Record<string, string>>();
+    const put = (
+      piece: HTMLElement | SVGElement,
+      name: "transform" | "opacity" | "visibility",
+      value: string,
+    ) => {
+      const known = written.get(piece) ?? {};
+      if (known[name] === value) return;
+      known[name] = value;
+      written.set(piece, known);
+      piece.style[name] = value;
+    };
     const mark = (at: number) => {
-      curve.style.strokeDashoffset = (1 - (at + 1) / items.length).toFixed(2);
+      // La courbe se remplit : un cadre glisse, son contenu glisse à l'envers.
+      const left = (100 * (1 - (at + 1) / items.length)).toFixed(1);
+      put(done, "transform", `translateX(-${left}%)`);
+      put(line, "transform", `translateX(${left}%)`);
       const index = Math.round(at);
       if (index === shown) return;
       shown = index;
@@ -92,48 +158,83 @@ export function useGallery(
       items.forEach(({ card, dim, back, front, name, rest }, i) => {
         const at = i - now;
         const far = Math.abs(at);
-        // Trop loin pour être vue : elle ne coûte plus rien.
-        card.style.visibility = far > 1.7 ? "hidden" : "";
+        // Ce qui ne se voit pas ne coûte rien.
+        put(card, "visibility", far > 1.7 ? "hidden" : "");
         if (far <= 1.7) {
           const { x, y, turn, scale } = place(at);
-          card.style.transform = `translate(${(x * width).toFixed(1)}px, ${(y * width).toFixed(1)}px) rotate(${turn.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
-          dim.style.opacity = (0.6 * Math.min(1, far)).toFixed(2);
+          put(
+            card,
+            "transform",
+            `translate(${(x * width).toFixed(1)}px, ${(y * width).toFixed(1)}px) rotate(${turn.toFixed(2)}deg) scale(${scale.toFixed(4)})`,
+          );
+          put(dim, "visibility", far < 0.01 ? "hidden" : "");
+          put(dim, "opacity", (0.6 * Math.min(1, far)).toFixed(2));
           // L'écran traîne un peu, le téléphone devance la carte.
           const shift = clamp(at, -1, 1) * width;
-          back.style.transform = `translateX(${(-0.018 * shift).toFixed(1)}px)`;
-          front.style.transform = `translateX(${(0.045 * shift).toFixed(1)}px)`;
+          put(
+            back,
+            "transform",
+            `translateX(${(-0.018 * shift).toFixed(1)}px)`,
+          );
+          put(
+            front,
+            "transform",
+            `translateX(${(0.045 * shift).toFixed(1)}px)`,
+          );
         }
         // Un nom est tout à fait sorti avant que l'autre n'entre.
-        name.style.transform = `translateY(${(clamp(at / 0.46, -1, 1) * 135).toFixed(1)}%)`;
-        rest.style.opacity = clamp(1 - far / 0.3, 0, 1).toFixed(2);
+        put(
+          name,
+          "transform",
+          `translateY(${(clamp(at / 0.46, -1, 1) * 135).toFixed(1)}%)`,
+        );
+        put(rest, "opacity", clamp(1 - far / 0.3, 0, 1).toFixed(2));
       });
       mark(now);
     };
-    /* Le dessin de la carte s'anime une fois, quand elle arrive au centre. */
-    const arrive = (top: number) => {
-      if (top > window.innerHeight * 0.45) return;
-      const item = items[Math.round(now)];
-      if (Math.abs(now - Math.round(now)) < 0.12)
-        item.project.dataset.seen = "";
-    };
 
+    /* Le dessin s'anime une fois, sur la carte du centre, quand tout est posé.
+       Avant et après, une image tient sa place. */
+    let playing: HTMLElement | null = null;
+    let wait = 0;
+    const end = () => {
+      window.clearTimeout(wait);
+      playing?.removeAttribute("data-live");
+      playing = null;
+    };
+    const play = () => {
+      const { project } = items[Math.round(now)];
+      if (now !== goal || Math.abs(now - Math.round(now)) > 0.02) return;
+      if ("seen" in project.dataset) return;
+      if (top - scrolled > screen * 0.45 || top + height < scrolled) return;
+      end();
+      playing = project;
+      project.dataset.seen = project.dataset.live = "";
+      wait = window.setTimeout(end, PLAY);
+    };
     const read = () => {
-      const box = el.getBoundingClientRect();
-      goal = toPlace(-box.top / window.innerHeight, last);
-      return box;
+      goal = toPlace((scrolled - top) / screen, last);
     };
     const glide = (at: number) => {
       if (!stage.matches) return false;
-      const box = read();
+      read();
       const gap = time ? Math.min(at - time, 50) : 16;
       time = at;
-      const inView = box.top < window.innerHeight && box.bottom > 0;
+      const inView = top < scrolled + screen && top + height > scrolled;
       now += (goal - now) * (1 - Math.exp(-gap / 80));
       if (!inView || Math.abs(goal - now) < 0.0004) now = goal;
       draw();
-      if (inView) arrive(box.top);
-      if (now !== goal) return true;
+      if (now !== goal) {
+        // Repartir avant la fin termine le dessin : jamais de SVG qui s'anime
+        // pendant que les cartes glissent.
+        end();
+        return true;
+      }
       time = 0;
+      if (!playing) {
+        end();
+        if (inView) wait = window.setTimeout(play, 120);
+      }
       return false;
     };
 
@@ -145,21 +246,34 @@ export function useGallery(
     const follow = () => {
       if (!stage.matches && motion.matches) mark(swipeAt());
     };
-    const swiped = () => onFrame(follow);
+    /* Même règle au doigt : un dessin s'anime quand la page est posée. */
+    const inSight = new Set<HTMLElement>();
+    const settle = () => {
+      if (stage.matches || !motion.matches) return;
+      window.clearTimeout(wait);
+      wait = window.setTimeout(() => {
+        for (const { dataset } of inSight)
+          if (!("seen" in dataset)) dataset.seen = dataset.live = "";
+      }, 140);
+    };
+    const swiped = () => {
+      onFrame(follow);
+      settle();
+    };
     const sight = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries)
-          if (entry.isIntersecting && !stage.matches)
-            (entry.target.closest(".project") as HTMLElement).dataset.seen = "";
+        for (const { target, isIntersecting } of entries) {
+          const project = target.closest<HTMLElement>(".project")!;
+          if (isIntersecting) inSight.add(project);
+          else inSight.delete(project);
+        }
+        settle();
       },
       { threshold: 0.55 },
     );
     items.forEach(({ card }) => sight.observe(card));
 
-    const pageTop = (at: number) =>
-      el.getBoundingClientRect().top +
-      window.scrollY +
-      toRun(at) * window.innerHeight;
+    const pageTop = (at: number) => top + toRun(at) * screen;
     const go = (index: number, behavior: ScrollBehavior = "smooth") => {
       if (index < 0 || index > last) return;
       if (stage.matches) window.scrollTo({ top: pageTop(index), behavior });
@@ -186,9 +300,8 @@ export function useGallery(
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
         return;
       if (document.querySelector("dialog[open]")) return;
-      const box = el.getBoundingClientRect();
-      const half = window.innerHeight / 2;
-      if (box.top > half || box.bottom < half) return;
+      const middle = scrolled + screen / 2;
+      if (top > middle || top + height < middle) return;
       event.preventDefault();
       step(by);
     };
@@ -198,42 +311,44 @@ export function useGallery(
       const index = items.findIndex(({ project }) =>
         project.contains(event.target as Node),
       );
-      const box = read();
-      const pinned = box.top <= 1 && box.bottom >= window.innerHeight - 1;
+      read();
+      const pinned =
+        scrolled >= top - 1 && scrolled <= top + height - screen + 1;
       if (index < 0 || (pinned && Math.round(goal) === index)) return;
       go(index, "instant");
+      scrolled = window.scrollY;
       read();
       now = goal;
       draw();
     };
 
     /* Glisser à la souris déplace la page : une seule source, le défilement. */
-    let hold: { x: number; at: number; id: number } | null = null;
+    let held: { x: number; at: number; id: number } | null = null;
     let dragged = false;
     const down = (event: PointerEvent) => {
       dragged = false;
       if (!stage.matches || event.button !== 0) return;
       if (!(event.target as Element).closest(".project-card")) return;
       read();
-      hold = { x: event.clientX, at: goal, id: event.pointerId };
+      held = { x: event.clientX, at: goal, id: event.pointerId };
     };
     const drag = (event: PointerEvent) => {
-      if (!hold || event.pointerId !== hold.id) return;
-      const moved = event.clientX - hold.x;
+      if (!held || event.pointerId !== held.id) return;
+      const moved = event.clientX - held.x;
       if (!dragged && Math.abs(moved) < 6) return;
       if (!dragged) {
         dragged = true;
         list.setPointerCapture(event.pointerId);
         el.dataset.drag = "";
       }
-      const at = clamp(hold.at - moved / (0.56 * width), 0, last);
+      const at = clamp(held.at - moved / (0.56 * width), 0, last);
       window.scrollTo({ top: pageTop(at), behavior: "instant" });
     };
     const release = (event: PointerEvent) => {
-      if (!hold || event.pointerId !== hold.id) return;
-      const from = Math.round(hold.at);
-      const moved = hold.x - event.clientX;
-      hold = null;
+      if (!held || event.pointerId !== held.id) return;
+      const from = Math.round(held.at);
+      const moved = held.x - event.clientX;
+      held = null;
       delete el.dataset.drag;
       if (!dragged) return;
       // Un geste court suffit pour passer au suivant.
@@ -262,10 +377,17 @@ export function useGallery(
     };
 
     const schedule = () => {
-      if (stage.matches) onFrame(glide);
+      if (!stage.matches) return settle();
+      scrolled = window.scrollY;
+      onFrame(glide);
     };
     const measure = () => {
+      const box = el.getBoundingClientRect();
+      scrolled = window.scrollY;
       width = el.clientWidth;
+      screen = window.innerHeight;
+      top = box.top + scrolled;
+      height = box.height;
       shown = -1;
       if (stage.matches) {
         read();
@@ -277,10 +399,13 @@ export function useGallery(
       for (const { card, dim, back, front, name, rest } of items)
         for (const piece of [card, dim, back, front, name, rest])
           piece.removeAttribute("style");
+      written.clear();
       follow();
     };
     const size = new ResizeObserver(measure);
+    // La page entière : le hero, au-dessus, décale aussi la galerie.
     size.observe(el);
+    size.observe(document.body);
     stage.addEventListener("change", measure);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("keydown", key);
@@ -294,6 +419,7 @@ export function useGallery(
     return () => {
       stop(glide);
       stop(follow);
+      end();
       size.disconnect();
       sight.disconnect();
       press.forEach((off) => off());

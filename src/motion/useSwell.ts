@@ -2,6 +2,9 @@ import { useEffect, type RefObject } from "react";
 import { reducedMotion } from "./media";
 import { onFrame, stop } from "./ticker";
 
+/* Prête une demi-hauteur d'écran avant d'être vue. */
+const NEAR = { rootMargin: "50% 0px" };
+
 /** Houle des séparations. Le mouvement est en CSS ; ici, le scroll la gonfle un
  *  peu (30 % au plus), puis elle se calme. Arrêtée hors de l'écran. */
 export function useSwell(ref: RefObject<HTMLElement>) {
@@ -36,7 +39,7 @@ export function useSwell(ref: RefObject<HTMLElement>) {
     const sight = new IntersectionObserver((entries) => {
       visible = entries[entries.length - 1].isIntersecting;
       waves.toggleAttribute("data-offscreen", !visible);
-    });
+    }, NEAR);
     sight.observe(waves);
     window.addEventListener("scroll", scroll, { passive: true });
     return () => {

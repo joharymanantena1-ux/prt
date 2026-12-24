@@ -284,6 +284,57 @@ test("the keyboard reaches each project, seen and not covered", async ({
   await expect(current(page)).toHaveText("Levitation");
 });
 
+test("cards move as images; the drawing only plays once settled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  await expect(page.locator(".gallery")).toHaveAttribute("data-shots", "");
+  const drawings = page.locator(".gallery .plane svg:visible");
+  const second = page.locator(".project").nth(1);
+  await expect(drawings).toHaveCount(0);
+
+  // En plein glissement : aucun dessin vivant, aucune animation dans les cartes.
+  const from = await galleryTop(page, 0);
+  const to = await galleryTop(page, 1);
+  for (let i = 1; i < 10; i++) {
+    await scrollTo(page, from + ((to - from) * i) / 10);
+    await page.waitForTimeout(40);
+    await expect(drawings).toHaveCount(0);
+  }
+  await scrollTo(page, to);
+  await expect(second).toHaveAttribute("data-live", "");
+  await expect(drawings).toHaveCount(2);
+  // Repartir avant la fin rend la main aux images tout de suite.
+  await scrollTo(page, to + 500);
+  await expect(second).not.toHaveAttribute("data-live", "");
+  await expect(second.locator(".shot.is-end").first()).toBeVisible();
+  // Chaque image existe, dans les deux langues.
+  for (const lang of ["/", "/fr"]) {
+    await page.goto(lang);
+    await expect(page.locator(".gallery")).toHaveAttribute("data-shots", "");
+    await expect(page.locator(".shot img")).toHaveCount(12);
+  }
+  // Hors écran, plus rien ne tourne : ni le hero, ni les cartes, ni les vagues.
+  await page.evaluate(() =>
+    document.getElementById("apropos")!.scrollIntoView(),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => {
+            const { target } = animation.effect as KeyframeEffect;
+            return (
+              animation.playState === "running" &&
+              target!.closest(".hero, .gallery")
+            );
+          }).length,
+      ),
+    )
+    .toBe(0);
+});
+
 test("on a phone the cards are swiped, the next one shows", async ({
   page,
 }) => {

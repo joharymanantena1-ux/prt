@@ -1,6 +1,7 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import type { Lang } from "@/i18n/routes";
 import type { Project } from "@/data/projects";
+import { CROP, PLANES, STATES, shotPath } from "@/components/projects/shots";
 import beautybay from "@/assets/logos/beautybay.png";
 import konecta from "@/assets/logos/konecta.png";
 
@@ -660,29 +661,59 @@ const transport = {
 
 const DRAWINGS = { beautybay: beauty, levitation: edu, konecta: transport };
 
+/** Image d'un plan, avant ou après son animation. Affichée par index.css. */
+const Shot = ({
+  src,
+  size,
+  state,
+}: {
+  src: string;
+  size: { width: number; height: number };
+  state: string;
+}) => (
+  <picture className={`shot is-${state}`}>
+    <source type="image/avif" srcSet={`${src}.avif`} />
+    <img src={`${src}.webp`} alt="" {...size} decoding="async" />
+  </picture>
+);
+
+/** `shots` ajoute les images des dessins, pour la galerie en mouvement. */
 export default function ProjectArt({
   kind,
   lang,
+  shots = false,
 }: {
   kind: Project["key"];
   lang: Lang;
+  shots?: boolean;
 }) {
   /* useId() contient des « : », refusés dans url(#…). */
   const id = useId().replace(/:/g, "");
   const drawing = DRAWINGS[kind];
   return (
     <>
-      {(["back", "front"] as const).map((plane) => (
-        <svg
-          key={plane}
-          className={`plane is-${plane}`}
-          viewBox="0 0 640 400"
-          preserveAspectRatio="xMidYMax meet"
-          aria-hidden="true"
-          focusable="false"
-        >
-          {drawing[plane](id, lang)}
-        </svg>
+      {PLANES.map((plane) => (
+        <div key={plane} className={`plane is-${plane}`} aria-hidden="true">
+          <svg
+            viewBox="0 0 640 400"
+            preserveAspectRatio="xMidYMax meet"
+            focusable="false"
+          >
+            {drawing[plane](id, lang)}
+          </svg>
+          {shots &&
+            STATES.map((state) => (
+              <Shot
+                key={state}
+                state={state}
+                src={shotPath(kind, lang, plane, state)}
+                size={{
+                  width: CROP[plane].width,
+                  height: CROP[plane].height,
+                }}
+              />
+            ))}
+        </div>
       ))}
     </>
   );

@@ -72,6 +72,10 @@ the owner, and a test checks it.
   buttons and dragging only move the scroll. The condition is written twice, in the
   hook and in `index.css`, and so is the height of the track (3 × 0.55 + 2 × 0.85
   screens): keep both identical. Below that size the list is swiped.
+  **While moving, cards are images** (`public/images/projects/`, one per plane and
+  state): the live SVG only plays on the centre card, at rest. Changed a drawing? Run
+  `node scripts/generate-project-shots.mjs`. No layout read inside the frame loop:
+  positions are measured on resize.
 - Scroll-linked parallax is native CSS inside `@supports`.
 - `html.js` guards every hidden starting state. The script in `index.html` removes it
   if the app does not start, so **the CSS outside it must always be the finished

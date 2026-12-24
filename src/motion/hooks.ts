@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from "react";
 import { finePointer, reducedMotion } from "./media";
-import { onFrame, stop } from "./ticker";
 
 /** Bouton contact magnétique : 8 px au plus, souris seulement. */
 export function useMagnetic(ref: RefObject<HTMLElement>) {
@@ -39,34 +38,50 @@ export type Zone = "hero" | "page" | "contact";
  *  changent en CSS, sans nouveau rendu de la page. */
 export function useZone() {
   useEffect(() => {
-    const update = () => {
-      const hero = document.getElementById("accueil");
-      const contact = document.getElementById("contact");
-      if (!hero || !contact) return;
-      const bar = 72;
-      const zone: Zone =
-        contact.getBoundingClientRect().top <= bar / 2
-          ? "contact"
-          : hero.getBoundingClientRect().bottom > bar
-            ? "hero"
-            : "page";
-      const root = document.documentElement;
-      if (root.dataset.zone !== zone) root.dataset.zone = zone;
-      // Le bandeau cookies se retire dès que le formulaire approche.
-      root.toggleAttribute(
-        "data-near-contact",
-        contact.getBoundingClientRect().top < window.innerHeight,
+    const hero = document.getElementById("accueil");
+    const contact = document.getElementById("contact");
+    if (!hero || !contact || !("IntersectionObserver" in window)) return;
+    const root = document.documentElement;
+    const at = { hero: true, contact: false };
+    /* Le navigateur prévient au passage d'une limite : rien à lire à chaque
+       image du défilement. */
+    const watch = (
+      el: Element,
+      rootMargin: string,
+      tell: (entry: IntersectionObserverEntry) => void,
+    ) => {
+      const observer = new IntersectionObserver(
+        (entries) => tell(entries[entries.length - 1]),
+        { rootMargin },
       );
+      observer.observe(el);
+      return observer;
     };
-    const schedule = () => onFrame(update);
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
+    const update = () => {
+      const zone: Zone = at.contact ? "contact" : at.hero ? "hero" : "page";
+      if (root.dataset.zone !== zone) root.dataset.zone = zone;
+    };
+    const observers = [
+      watch(hero, "-72px 0px 0px 0px", (entry) => {
+        at.hero = entry.isIntersecting;
+        update();
+      }),
+      // Le haut de la section est passé sous le milieu de la barre.
+      watch(contact, "0px 0px -96% 0px", (entry) => {
+        at.contact = entry.isIntersecting || entry.boundingClientRect.top < 0;
+        update();
+      }),
+      // Le bandeau cookies se retire dès que le formulaire approche.
+      watch(contact, "0px", (entry) =>
+        root.toggleAttribute(
+          "data-near-contact",
+          entry.isIntersecting || entry.boundingClientRect.top < 0,
+        ),
+      ),
+    ];
     return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      stop(update);
-      delete document.documentElement.dataset.zone;
+      observers.forEach((observer) => observer.disconnect());
+      delete root.dataset.zone;
     };
   }, []);
 }
