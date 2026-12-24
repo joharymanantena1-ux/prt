@@ -7,6 +7,7 @@
 :root {
   --bg: #0f2a22;
   --surface: #163a2f;
+  --leaf: #2c5a48;
   --text: #eef3e6;
   --muted: #a9bdb0;
   --accent: #d4f24a;
@@ -101,9 +102,18 @@ h2[tabindex="-1"]:focus {
   outline: none;
 }
 .logo {
-  height: 26px;
+  height: 34px;
   width: auto;
-  fill: currentColor;
+}
+.logo path,
+.hero-jm path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.logo .logo-under {
+  opacity: 0;
 }
 .grid {
   display: grid;
@@ -381,10 +391,11 @@ dialog::backdrop {
 }
 .hero-jm {
   position: absolute;
-  top: 20px;
+  top: 16px;
   left: var(--margin);
   width: calc(100% - 2 * var(--margin));
-  fill: var(--surface);
+  color: var(--surface);
+  stroke-width: 12;
 }
 .hero-figure {
   position: absolute;
@@ -415,14 +426,13 @@ dialog::backdrop {
   opacity: 0;
   transition: opacity 0.01s 0.5s;
 }
-.hero-bands,
 .hero-shade,
 .hero-exit {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
-.hero-bands {
+.hero-jm .hero-thread {
   display: none;
 }
 .hero-shade {
@@ -504,7 +514,12 @@ dialog::backdrop {
     margin: 0;
   }
   .hero-jm {
-    top: 4%;
+    top: 3%;
+    right: var(--margin);
+    left: auto;
+    width: auto;
+    height: 94%;
+    max-width: calc(100% - 2 * var(--margin));
   }
   .hero-figure {
     top: 2%;
@@ -1069,7 +1084,7 @@ dialog::backdrop {
 
 /* ── Compétences ───────────────────────────────────────────────────────────── */
 .skills {
-  padding-block: var(--space);
+  padding-block: var(--space) calc(0.4 * var(--space));
 }
 .skills-head {
   display: flex;
@@ -1168,16 +1183,48 @@ dialog::backdrop {
 }
 
 /* ── Contact : la seule section citron ─────────────────────────────────────── */
-.contact-step {
-  height: 96px;
-  overflow: hidden;
+/* Séparations : deux verts, un fil citron, puis la vague de la section qui
+   suit. Tout déborde d'un pixel dans la suite : aucune ligne ne se voit. */
+.waves {
+  --period: 160vw;
+  position: relative;
+  height: 80px;
+  margin-bottom: -1px;
+  overflow-x: clip;
+  pointer-events: none;
 }
-.contact-step i {
-  display: block;
-  width: 58.5%;
+.waves-swell,
+.wave-rise {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+.wave {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(3 * var(--period));
   height: 100%;
-  margin-left: auto;
-  background: var(--accent);
+}
+.wave path {
+  fill: var(--surface);
+}
+.wave.is-leaf path {
+  fill: var(--leaf);
+}
+.wave.is-thread path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3px;
+}
+.is-contact .is-front path {
+  fill: var(--accent);
+}
+@media (min-width: 768px) {
+  .waves {
+    --period: 80vw;
+    height: 160px;
+  }
 }
 .contact {
   --focus: var(--bg);
@@ -1312,9 +1359,6 @@ dialog::backdrop {
   }
 }
 @media (min-width: 1024px) {
-  .contact-step {
-    height: 24svh;
-  }
   .contact .grid {
     margin-top: 48px;
   }
@@ -1457,7 +1501,7 @@ dialog::backdrop {
     --start: 0.1s;
     --pace: 0.6s;
   }
-  /* Après le passage des blocs : jamais de texte clair sur le citron. */
+  /* Quand le fil citron s'efface : jamais de texte clair dessus. */
   .js.intro .hero {
     --start: 0.78s;
     --pace: 0.36s;
@@ -1468,6 +1512,15 @@ dialog::backdrop {
   .js .hero .line + .line > span {
     animation-delay: calc(var(--start) + 0.05s);
   }
+  @media (hover: hover) {
+    .bar-home:hover .logo path:last-child {
+      stroke-dasharray: 1 1.2;
+      animation: trace 0.6s cubic-bezier(0.6, 0, 0.3, 1);
+    }
+    .bar-home:hover .logo-under {
+      opacity: 0.35;
+    }
+  }
   .js .hero-role,
   .js .hero-copy .button {
     animation: arrive var(--pace) calc(var(--start) + 0.04s) var(--ease)
@@ -1476,38 +1529,19 @@ dialog::backdrop {
   .js .hero-copy .button {
     animation-delay: calc(var(--start) + 0.06s);
   }
-  /* Ouverture, 1,2 s : le JM se trace en citron, quatre blocs passent derrière
-     le portrait et le laissent ton sur ton. */
+  /* Ouverture, 1,2 s : le ruban se trace d'un seul geste derrière le portrait,
+     mené par un fil citron qui s'efface. Aucun aplat citron. */
   .js.intro .hero-jm path {
-    stroke: var(--accent);
-    stroke-width: 10;
-    stroke-dasharray: 1;
-    animation:
-      draw 0.5s cubic-bezier(0.6, 0, 0.3, 1) backwards,
-      ink 0.68s step-end both;
+    stroke-dasharray: 1 1.2;
+    animation: trace 0.72s cubic-bezier(0.6, 0, 0.3, 1) backwards;
   }
-  .js.intro .hero-bands {
+  .js.intro .hero-jm .hero-thread {
     display: block;
-  }
-  .hero-bands i {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: calc(25% + 1px);
-    background: var(--accent);
-    animation: hero-band 0.68s calc(0.42s + var(--i, 0) * 0.025s) both;
-  }
-  .hero-bands i:nth-child(2) {
-    --i: 1;
-    left: 25%;
-  }
-  .hero-bands i:nth-child(3) {
-    --i: 2;
-    left: 50%;
-  }
-  .hero-bands i:nth-child(4) {
-    --i: 3;
-    left: 75%;
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    animation:
+      trace 0.72s cubic-bezier(0.6, 0, 0.3, 1) backwards,
+      vanish 0.24s 0.66s both;
   }
   /* Avant son tour, la plaque est vide : le citron ne fait que passer. */
   .js .project-art:not([data-seen]) svg {
@@ -1555,17 +1589,34 @@ dialog::backdrop {
       animation-direction: reverse;
     }
   }
-  .js .contact-step i {
-    transform-origin: 100% 0;
-    transition: transform 0.6s cubic-bezier(0.5, 0, 0.2, 1);
+  .js .wave {
+    animation: drift 28s linear infinite;
   }
-  .js .contact-step:not([data-seen]) i {
-    transform: scaleX(0);
+  .js .wave.is-leaf {
+    animation-duration: 19s;
+    animation-direction: reverse;
+  }
+  .js .wave.is-thread {
+    animation-duration: 23s;
+  }
+  .js .wave.is-front {
+    animation-duration: 34s;
+    animation-direction: reverse;
+  }
+  .js .waves[data-offscreen] .wave,
+  .js[data-still] .wave {
+    animation-play-state: paused;
   }
   .js .project-art[data-seen] .a-route:not(.is-still) {
     animation: draw 1.2s 0.5s var(--ease) backwards;
   }
   @supports (animation-timeline: view()) {
+    /* Le citron monte au rythme du scroll, depuis un simple liseré. */
+    .is-contact .wave-rise {
+      animation: rise-wave linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
     /* Sortie du hero : le portrait avance et s'assombrit, JM traîne, puis le
        citron monte et ouvre les projets. */
     .hero {
@@ -1599,6 +1650,16 @@ dialog::backdrop {
     }
   }
 }
+@keyframes drift {
+  to {
+    transform: translateX(-33.3333%);
+  }
+}
+@keyframes rise-wave {
+  from {
+    transform: scaleY(0.15);
+  }
+}
 @keyframes band {
   to {
     transform: translateX(calc(-1 * var(--count) * (var(--case) + var(--gap))));
@@ -1615,26 +1676,15 @@ dialog::backdrop {
     transform: translateY(24px);
   }
 }
-@keyframes ink {
+/* Un peu plus qu'un tour : le bout rond ne dépasse pas avant le départ. */
+@keyframes trace {
   from {
-    fill: transparent;
-  }
-  to {
-    stroke: transparent;
+    stroke-dashoffset: 1.1;
   }
 }
-@keyframes hero-band {
-  from {
-    transform: translateY(101%);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
-  }
-  36%,
-  46% {
-    transform: none;
-    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
-  }
+@keyframes vanish {
   to {
-    transform: translateY(-101%);
+    opacity: 0;
   }
 }
 @keyframes advance {

@@ -479,6 +479,69 @@ test("the logos stop on hover, focus and with the button", async ({ page }) => {
   );
 });
 
+test("the wave into contact: no seam, stops with the button and off screen", async ({
+  page,
+}) => {
+  await page.goto("/fr");
+  for (const [width, height, zoom] of [
+    [375, 812, 1],
+    [1440, 900, 1],
+    [1440, 900, 1.1],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/fr");
+    await page.evaluate((value) => {
+      document.documentElement.style.zoom = String(value);
+      const contact = document.querySelector("#contact")!;
+      window.scrollBy({
+        top: contact.getBoundingClientRect().top - innerHeight * 0.55,
+        behavior: "instant",
+      });
+    }, zoom);
+    await page.waitForTimeout(700);
+    const joint = await page
+      .locator("#contact")
+      .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    // Une seule couleur dans la bande qui chevauche la jonction.
+    const strip = await page.screenshot({
+      clip: { x: 0, y: joint - 3, width, height: 6 },
+    });
+    const colors = await page.evaluate(async (data) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = new OffscreenCanvas(image.width, image.height);
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const pixels = new Uint32Array(
+        context.getImageData(0, 0, image.width, image.height).data.buffer,
+      );
+      return new Set(pixels).size;
+    }, strip.toString("base64"));
+    expect(colors, `${width} zoom ${zoom}`).toBe(1);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "";
+  });
+  const wave = page.locator(".is-contact .is-back");
+  await page.locator(".waves.is-contact").scrollIntoViewIfNeeded();
+  await expect(wave).toHaveCSS("animation-play-state", "running");
+  await page.getByRole("button", { name: "Mettre en pause" }).click();
+  await expect(wave).toHaveCSS("animation-play-state", "paused");
+  await page.getByRole("button", { name: "Relancer" }).click();
+  await scrollTo(page, 0);
+  await expect(page.locator(".waves.is-contact")).toHaveAttribute(
+    "data-offscreen",
+    "",
+  );
+  await expect(wave).toHaveCSS("animation-play-state", "paused");
+  // Le logo est clair sur forêt, forêt sur citron.
+  const ink = page.locator(".bar-home .logo path").last();
+  await expect(ink).toHaveCSS("stroke", "rgb(212, 242, 74)");
+  await page.goto("/fr#contact");
+  await expect(ink).toHaveCSS("stroke", "rgb(15, 42, 34)");
+});
+
 test.describe("opening", () => {
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
@@ -508,7 +571,7 @@ test.describe("opening", () => {
       };
     });
     expect(veil).toBe(0);
-    expect(ends.length).toBeGreaterThan(5);
+    expect(ends.length).toBeGreaterThan(4);
     expect(Math.round(Math.max(...ends))).toBeLessThanOrEqual(1200);
     await expect(html(page)).not.toHaveClass(playing, { timeout: 4000 });
     await page.reload({ waitUntil: "commit" });
@@ -667,6 +730,10 @@ test("reduced motion: no sweep, a static list, everything shown", async ({
     "none",
   );
   await expect(page.locator(".band-toggle")).toBeHidden();
+  await expect(page.locator(".wave").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 });
 
 test.describe("cookies", () => {

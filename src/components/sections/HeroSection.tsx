@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useT } from "@/i18n";
 import ContactLink from "@/components/ContactLink";
-import { J, M } from "@/components/Logo";
+import { RIBBON, RIBBON_BOX } from "@/components/Logo";
 import { useRelief } from "@/motion/useRelief";
 import {
   PORTRAIT_AVIF,
@@ -11,7 +11,7 @@ import {
   PORTRAIT_WIDTH,
 } from "@/portrait";
 
-/** Une seule scène : fond forêt, JM ton sur ton, portrait détouré, textes. */
+/** Une seule scène : fond forêt, ruban JM ton sur ton, portrait détouré, textes. */
 export default function HeroSection() {
   const { t } = useT();
   const figure = useRef<HTMLDivElement>(null);
@@ -21,20 +21,14 @@ export default function HeroSection() {
       <div className="hero-stage">
         <svg
           className="hero-jm"
-          viewBox="26 -647 1639 657"
+          viewBox={RIBBON_BOX}
           aria-hidden="true"
           focusable="false"
         >
-          <path pathLength="1" d={J} />
-          <path pathLength="1" d={M} transform="translate(643 0)" />
+          <path pathLength="1" d={RIBBON} />
+          {/* Ouverture : un fil citron trace le ruban, puis s'efface. */}
+          <path className="hero-thread" pathLength="1" d={RIBBON} />
         </svg>
-        {/* Ouverture : les blocs citron passent derrière le portrait. */}
-        <div className="hero-bands" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
         <div className="hero-figure" ref={figure}>
           <picture>
             <source

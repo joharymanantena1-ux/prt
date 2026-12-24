@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type CSSProperties } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Pause, Play } from "lucide-react";
 import { useT } from "@/i18n";
 import { technologies, type Technology } from "@/data/technologies";
@@ -89,6 +89,10 @@ export default function SkillsSection() {
   const [paused, setPaused] = useState(false);
   const [held, setHeld] = useState(false);
   useBand(band, paused || held);
+  // Le même bouton arrête aussi les vagues : tout ce qui bouge tout seul.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-still", paused);
+  }, [paused]);
   return (
     <section id="competences" className="skills" aria-labelledby="skills-title">
       <div className="skills-head">

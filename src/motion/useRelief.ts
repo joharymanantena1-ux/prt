@@ -27,6 +27,9 @@ export function useRelief(ref: RefObject<HTMLElement>) {
     let gone = false;
     let end: (() => void) | undefined;
     const load = async () => {
+      // Hero sorti de l'écran : on attend qu'il revienne.
+      if (figure.parentElement!.getBoundingClientRect().bottom < 100) return;
+      window.removeEventListener("pointermove", load);
       try {
         const { mountRelief } = await import("./relief");
         const image = figure.querySelector("img")!;
@@ -37,7 +40,7 @@ export function useRelief(ref: RefObject<HTMLElement>) {
         // Pas de WebGL, ou fichier absent : l'image suffit.
       }
     };
-    window.addEventListener("pointermove", load, { once: true, passive: true });
+    window.addEventListener("pointermove", load, { passive: true });
     return () => {
       gone = true;
       window.removeEventListener("pointermove", load);

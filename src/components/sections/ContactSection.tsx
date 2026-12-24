@@ -9,7 +9,8 @@ import {
 import { CircleAlert } from "lucide-react";
 import { useT } from "@/i18n";
 import { EMAIL, GITHUB, LINKEDIN, PHONE, PHONE_TEL } from "@/contact";
-import { useMagnetic, useSeen } from "@/motion/hooks";
+import { useMagnetic } from "@/motion/hooks";
+import Waves from "@/components/Waves";
 
 /* Un peu plus que le délai du serveur (20 s, api/contact.mjs) : le visiteur lit
    sa réponse plutôt qu'une coupure. */
@@ -233,15 +234,10 @@ function ContactForm() {
 
 export default function ContactSection() {
   const { t } = useT();
-  const step = useRef<HTMLDivElement>(null);
-  useSeen(step);
   const external = { target: "_blank", rel: "noopener noreferrer" };
   return (
     <>
-      {/* Le premier bloc citron, qui glisse avant la section inversée. */}
-      <div ref={step} className="contact-step" aria-hidden="true">
-        <i />
-      </div>
+      <Waves className="is-contact" />
       <section id="contact" className="contact" aria-labelledby="contact-title">
         <h2 id="contact-title" tabIndex={-1}>
           {t.contact.title}

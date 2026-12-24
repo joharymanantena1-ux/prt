@@ -4,8 +4,8 @@ The direction was chosen by the owner. These are its rules.
 
 ## Idea
 
-Lemon blocks sweep across a forest-green page. They open the site, uncover the
-photo, change the project, and end up filling the last section: contact.
+One curve runs through the page. It draws the logo in a single stroke, sits behind the
+portrait, and becomes the waves between sections, up to the lemon one that fills contact.
 
 ## Colours
 
@@ -13,6 +13,7 @@ photo, change the project, and end up filling the last section: contact.
 | ----------- | --------- | -------------- |
 | `--bg`      | `#0f2a22` | page           |
 | `--surface` | `#163a2f` | plates, blocks |
+| `--leaf`    | `#2c5a48` | second wave    |
 | `--text`    | `#eef3e6` | text           |
 | `--muted`   | `#a9bdb0` | secondary text |
 | `--accent`  | `#d4f24a` | lemon          |
@@ -37,8 +38,17 @@ it**: the navigation bar stops at its edge while the hero is on screen.
 
 ## Logo
 
-JM drawn from Syne outlines, side by side. In a square icon, J sits above M, which
-stays readable at 16 px.
+The ribbon: J then M in one round stroke, `RIBBON` in
+[Logo.tsx](src/components/Logo.tsx). Lemon on forest, forest on lemon, `--surface`
+behind the portrait. Icons use the same curve, taller and thicker, readable at 16 px.
+It is traced once when the site opens and again on hover.
+
+## Waves
+
+[Waves.tsx](src/components/Waves.tsx): two greens, a thin lemon line, then a wave in the
+colour of the next section. 160 px high, 80 px on phones. The paths never change, only
+transforms move. Scrolling swells them by 30% at most. No line may show between a wave
+and the section it opens.
 
 ## Motion
 
