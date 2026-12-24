@@ -53,6 +53,7 @@ export const en: Dict = {
     accent: "end to end",
     after:
       " in Antananarivo, and I’m studying artificial intelligence, at ESTIA and with Google Cloud.",
+    cv: "Download my CV",
     path: "Experience",
     steps: [
       {

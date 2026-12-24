@@ -54,6 +54,7 @@ export const fr = {
     accent: "de bout en bout",
     after:
       " à Antananarivo, et je me forme à l’intelligence artificielle, à l’ESTIA et avec Google Cloud.",
+    cv: "Télécharger mon CV",
     path: "Parcours",
     steps: [
       {

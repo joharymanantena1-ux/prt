@@ -71,7 +71,18 @@ export default defineConfig(({ isSsrBuild }) => ({
   // laisserait un voisin exécuter du code. Pour un essai sur téléphone, `preview`.
   server: { host: "localhost", port: 8080 },
   plugins: [react(), pages()],
-  define: { __BUILD_YEAR__: new Date().getFullYear() },
+  define: {
+    __BUILD_YEAR__: new Date().getFullYear(),
+    // Le bouton du CV n'apparaît que si les deux fichiers sont là.
+    __CV__: ["fr", "en"].every((lang) =>
+      existsSync(
+        path.resolve(
+          import.meta.dirname,
+          `public/cv/johary-manantena-${lang}.pdf`,
+        ),
+      ),
+    ),
+  },
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   build: {
     // Les mêmes navigateurs qu'avec Vite 5 : le réglage de Vite 8 écarterait

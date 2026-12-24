@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 
 /* Sans l'ouverture ni le bandeau cookies, sauf dans leurs tests. */
 const quiet = async (page: Page) =>
@@ -884,6 +884,25 @@ test("the lemon dot goes down the path and lights the line it stops at", async (
       stops.push(seen.index);
     }
     expect(stops).toEqual([0, 3, 0]);
+  }
+});
+
+test("the CV button waits for the two files", async ({ page }) => {
+  const ready = ["fr", "en"].every((lang) =>
+    existsSync(`public/cv/johary-manantena-${lang}.pdf`),
+  );
+  for (const [path, lang] of [
+    ["/fr", "fr"],
+    ["/", "en"],
+  ]) {
+    await page.goto(path);
+    const link = page.locator(".path-cv");
+    if (!ready) await expect(link).toHaveCount(0);
+    else {
+      const href = `/cv/johary-manantena-${lang}.pdf`;
+      await expect(link).toHaveAttribute("href", href);
+      expect((await page.request.get(href)).status()).toBe(200);
+    }
   }
 });
 

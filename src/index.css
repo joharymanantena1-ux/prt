@@ -1485,6 +1485,9 @@ dialog::backdrop {
   border-radius: 50%;
   background: var(--accent);
 }
+.path-cv {
+  margin-top: 32px;
+}
 .path li {
   display: grid;
   gap: 2px var(--gutter);

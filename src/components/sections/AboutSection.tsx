@@ -3,7 +3,7 @@ import { useT } from "@/i18n";
 import { PATH, usePath, WIDTH } from "@/motion/usePath";
 
 export default function AboutSection() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const path = useRef<HTMLDivElement>(null);
   usePath(path);
   return (
@@ -39,6 +39,15 @@ export default function AboutSection() {
               ))}
             </ul>
           </div>
+          {__CV__ && (
+            <a
+              className="text-link path-cv"
+              href={`/cv/johary-manantena-${lang}.pdf`}
+              download
+            >
+              {t.about.cv}
+            </a>
+          )}
         </div>
       </div>
     </section>
