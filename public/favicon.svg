@@ -1,11 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Monogramme « jm. » — le wordmark de l'en-tête : plaque encre, point lime.
-       Même dessin que apple-touch-icon.png / favicon.ico
-       (scripts/generate-brand-assets.mjs). -->
-  <rect width="64" height="64" rx="12" fill="#0e100f"/>
-  <text x="32" y="44" text-anchor="middle"
-        font-family="'DM Sans', ui-sans-serif, -apple-system, 'Helvetica Neue', Arial, sans-serif"
-        font-size="38" font-weight="600" letter-spacing="-3">
-    <tspan fill="#efefec">jm</tspan><tspan fill="#d2f663">.</tspan>
-  </text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1624 1624"><path fill="#0f2a22" d="M0 0h1624v1624H0z"/><g fill="#d4f24a"><path transform="translate(678.5 757)" d="M473-253L473-647L606-647L606-244Q606-193 587.5-147Q569-101 532.5-65.5Q496-30 442.5-10Q389 10 318 10Q263 10 211.5-4Q160-18 119-46.5Q78-75 53-118.5Q28-162 26-221L152-221Q163-164 208.5-134.5Q254-105 318-105Q373-105 407-124.5Q441-144 457-177.5Q473-211 473-253Z"/><path transform="translate(262.5 1514)" d="M210-647L548.6-115.3L889-647L1022-647L1022 0L889 0L889-411.3L624 0L475 0L210-409.5L210 0L77 0L77-647Z"/></g></svg>

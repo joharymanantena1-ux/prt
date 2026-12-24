@@ -1,81 +1,62 @@
 /**
- * Génère les déclinaisons web du portrait détouré à partir du master :
- *   assets/portrait/newDev-image.png  (hors /public : jamais déployé)
- * →  public/portrait/johary-440.avif|webp   (mobile / 1x)
- *    public/portrait/johary-880.avif|webp   (desktop / 2x)
- *    public/portrait/johary-880.png         (repli, alpha conservée)
+ * Prépare la photo du hero : recadrage 2:3 et conversion, sans autre retouche.
+ *   public/images/johary-new.jpg quand elle existe, sinon la photo provisoire
+ *   assets/portrait/newDev-image.png (détourée, hors de /public)
+ * →  public/images/johary-{480,800,1200}.{avif,webp}
  *
- * Le master est recadré automatiquement sur la boîte englobante du sujet
- * (l'export sans arrière-plan laisse de larges marges transparentes) : le
- * portrait remplit ainsi son cadre sans marge morte à télécharger.
- *
- * Usage :  node scripts/generate-portrait.mjs
- * Les fichiers produits sont commités — à relancer uniquement si la photo change.
+ * Usage : node scripts/generate-portrait.mjs
+ * Les fichiers produits sont dans Git : à relancer quand la photo change. Le
+ * cadrage part du haut et du centre ; pour une photo où le visage est ailleurs,
+ * régler `POSITION`.
  */
-import { mkdir, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = path.join(ROOT, "assets", "portrait", "newDev-image.png");
-const OUT = path.join(ROOT, "public", "portrait");
+const OUT = path.join(ROOT, "public", "images");
+const FINAL = path.join(OUT, "johary-new.jpg");
+const TEMPORARY = path.join(ROOT, "assets", "portrait", "newDev-image.png");
+const POSITION = "top";
+const WIDTHS = [480, 800, 1200];
 
-/** Marge conservée autour du sujet, en px du master (évite un recadrage au ras). */
-const PAD = 10;
-/** Largeurs générées (le portrait est affiché ~380–440px de large au maximum). */
-const WIDTHS = [440, 880];
-
-/** Boîte englobante des pixels non transparents (alpha > 16). */
-async function subjectBox(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { width, height, channels } = info;
-  let minX = width, minY = height, maxX = -1, maxY = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * channels + 3] > 16) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    }
-  }
-  if (maxX < 0) throw new Error("portrait entièrement transparent");
-  const left = Math.max(0, minX - PAD);
-  const top = Math.max(0, minY - PAD);
-  return {
-    left,
-    top,
-    width: Math.min(width - left, maxX - minX + 1 + PAD * 2),
-    height: Math.min(height - top, maxY - minY + 1 + PAD * 2),
-  };
-}
-
-const kb = async (file) => Math.round((await stat(file)).size / 1024);
-
-const box = await subjectBox(SRC);
 await mkdir(OUT, { recursive: true });
-console.log(`master recadré → ${box.width}×${box.height} (offset ${box.left},${box.top})`);
-
-for (const width of WIDTHS) {
-  const base = sharp(SRC).extract(box).resize({ width, withoutEnlargement: true });
-
-  const avif = path.join(OUT, `johary-${width}.avif`);
-  await base.clone().avif({ quality: 58, effort: 6 }).toFile(avif);
-  console.log(`✓ ${path.relative(ROOT, avif)} (${await kb(avif)} Ko)`);
-
-  const webp = path.join(OUT, `johary-${width}.webp`);
-  await base.clone().webp({ quality: 78, effort: 6 }).toFile(webp);
-  console.log(`✓ ${path.relative(ROOT, webp)} (${await kb(webp)} Ko)`);
+let source;
+if (existsSync(FINAL)) {
+  source = sharp(FINAL).rotate();
+} else {
+  console.log("Photo provisoire : public/images/johary-new.jpg est absente.");
+  // Marges transparentes retirées, puis un peu d'air au-dessus des cheveux.
+  const { data, info } = await sharp(TEMPORARY)
+    .trim()
+    .toBuffer({ resolveWithObject: true });
+  const width = Math.round(info.width * 1.06);
+  const side = Math.round((width - info.width) / 2);
+  source = sharp(data).extend({
+    top: 170,
+    left: side,
+    right: side,
+    background: { r: 0, g: 0, b: 0, alpha: 0 },
+  });
 }
-
-// Repli PNG (navigateurs sans AVIF ni WebP) — palettisé, largeur intermédiaire :
-// il ne sera quasiment jamais servi, autant ne pas le payer cher.
-const png = path.join(OUT, "johary-660.png");
-await sharp(SRC)
-  .extract(box)
-  .resize({ width: 660 })
-  .png({ compressionLevel: 9, palette: true, quality: 70, colors: 128 })
-  .toFile(png);
-console.log(`✓ ${path.relative(ROOT, png)} (${await kb(png)} Ko)`);
+const master = await source.toBuffer();
+for (const width of WIDTHS) {
+  const image = sharp(master).resize(width, width * 1.5, {
+    fit: "cover",
+    position: POSITION,
+  });
+  const file = path.join(OUT, `johary-${width}`);
+  const avif = await image
+    .clone()
+    .avif({ quality: 58, effort: 6 })
+    .toFile(`${file}.avif`);
+  const webp = await image
+    .clone()
+    .webp({ quality: 78, effort: 6 })
+    .toFile(`${file}.webp`);
+  console.log(
+    `✓ johary-${width} : avif ${Math.round(avif.size / 1024)} ko, webp ${Math.round(webp.size / 1024)} ko`,
+  );
+}
