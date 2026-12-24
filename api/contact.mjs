@@ -38,6 +38,22 @@ const json = (status, body, headers = {}) =>
 const fail = (status, reason, headers) =>
   json(status, { result: "error", reason }, headers);
 
+// Reads the body by pieces and stops at the limit: the announced size can lie.
+async function readBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) return null;
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+// Control characters have no place in a message, except tab and line breaks.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
 // A cell starting with = + - or @ is read as a formula by Google Sheets. A
@@ -78,17 +94,23 @@ export async function POST(request) {
   if (!scriptUrl) return fail(500, "endpoint_not_configured");
   if (isForeignOrigin(request)) return fail(403, "forbidden");
 
+  // An HTML form of another site cannot send JSON.
+  if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? ""))
+    return fail(415, "bad_type");
+
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES)
     return fail(413, "too_long");
-  const raw = await request.text();
-  if (Buffer.byteLength(raw) > MAX_BODY_BYTES) return fail(413, "too_long");
+  const raw = await readBody(request);
+  if (raw === null) return fail(413, "too_long");
 
   let data;
   try {
-    data = JSON.parse(raw) || {};
+    data = JSON.parse(raw);
   } catch {
     return fail(400, "bad_json");
   }
+  if (!data || typeof data !== "object" || Array.isArray(data))
+    return fail(400, "bad_json");
 
   // Bot trap. Neutral name on purpose: the former "company" field was filled in
   // by browsers, and those visitors' messages were lost behind a "thank you".
@@ -104,6 +126,8 @@ export async function POST(request) {
     return fail(422, "missing_fields");
   if (Object.entries(LIMITS).some(([key, max]) => fields[key].length > max))
     return fail(422, "too_long");
+  if (Object.values(fields).some((value) => CONTROL.test(value)))
+    return fail(422, "bad_characters");
   if (!EMAIL.test(fields.email)) return fail(422, "bad_email");
 
   const ip = request.headers.get("x-real-ip") || "unknown";

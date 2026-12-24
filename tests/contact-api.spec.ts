@@ -89,6 +89,56 @@ test("formulas are relayed as plain text and unsafe addresses refused", async ()
   expect(received).toHaveLength(1);
 });
 
+test("only a small, well-formed JSON message is accepted", async () => {
+  for (const type of ["text/plain", "application/x-www-form-urlencoded", ""])
+    expect(await verdict(await send(good, { "Content-Type": type }))).toEqual([
+      415,
+      "bad_type",
+    ]);
+  for (const body of ["null", "[]", '"text"', "12"])
+    expect(await verdict(await send(body))).toEqual([400, "bad_json"]);
+  // Un nombre ou un objet à la place d'un texte ne passe pas.
+  expect(
+    await verdict(await send({ ...good, message: { a: 1 }, name: 3 })),
+  ).toEqual([422, "missing_fields"]);
+  expect(await verdict(await send({ ...good, name: "a\u0000b" }))).toEqual([
+    422,
+    "bad_characters",
+  ]);
+  for (const [field, size] of Object.entries({ name: 121, subject: 201 }))
+    expect(
+      await verdict(await send({ ...good, [field]: "a".repeat(size) })),
+    ).toEqual([422, "too_long"]);
+  expect(received).toEqual([]);
+
+  // Une taille annoncée fausse ne suffit pas : la lecture s'arrête à la limite.
+  let sent = 0;
+  const endless = new ReadableStream({
+    pull(controller) {
+      sent += 16384;
+      controller.enqueue(new Uint8Array(16384).fill(97));
+    },
+  });
+  const response = await POST(
+    new Request("https://site.test/api/contact", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "content-length": "10",
+        origin: "https://site.test",
+        host: "site.test",
+      },
+      body: endless,
+      duplex: "half",
+    } as RequestInit),
+  );
+  expect(await verdict(response)).toEqual([413, "too_long"]);
+  expect(sent).toBeLessThan(200_000);
+  expect(
+    (await send({ ...good, message: "Une ligne\n\tet une autre" })).status,
+  ).toBe(200);
+});
+
 test("each refusal has its own reason and hides internal errors", async () => {
   expect(await verdict(await send({ ...good, name: " " }))).toEqual([
     422,
