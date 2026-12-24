@@ -16,7 +16,7 @@ const galleryTop = (page: Page, step: number) =>
   page.evaluate((index) => {
     const gallery = document.querySelector<HTMLElement>(".gallery")!;
     const top = gallery.getBoundingClientRect().top + scrollY;
-    return top + (0.8 + index * 1.4 + 0.275) * innerHeight;
+    return top + (0.8 + index * 1.05 + 0.2) * innerHeight;
   }, step);
 const current = (page: Page) => page.locator(".project[data-on] h3");
 /* Écart entre le milieu de la carte et celui de l'écran. */
@@ -718,6 +718,40 @@ test("contact opens under the sweep and focuses its title", async ({
   await page.goto("about:blank");
   await page.goto("/#contact");
   await expect(page.locator("#contact-title")).toBeInViewport();
+});
+
+test("a project name is never cut, wherever the page stops", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  // L'entrée, puis les deux glissements, sans oublier l'entre-deux.
+  for (const at of [
+    0.7, 0.85, 0.95, 1.1, 1.25, 1.4, 1.5, 1.7, 2.35, 2.55, 2.9,
+  ]) {
+    await page.evaluate((screens) => {
+      const gallery = document.querySelector(".gallery")!;
+      const top = gallery.getBoundingClientRect().top + scrollY;
+      scrollTo({ top: top + screens * innerHeight, behavior: "instant" });
+    }, at);
+    await page.waitForTimeout(1100);
+    const names = await page.locator(".project h3").evaluateAll((all) =>
+      all.map((el) => {
+        const box = el.getBoundingClientRect();
+        const text = el.firstElementChild!.getBoundingClientRect();
+        if (text.top >= box.bottom - 1 || text.bottom <= box.top + 1) return 0;
+        return text.top >= box.top - 1 && text.bottom <= box.bottom + 1
+          ? 1
+          : -1;
+      }),
+    );
+    expect(names, `at ${at}`).not.toContain(-1);
+    expect(
+      names.filter((name) => name === 1).length,
+      `at ${at}`,
+    ).toBeLessThanOrEqual(1);
+    if (at >= 0.95) expect(names, `at ${at}`).toContain(1);
+  }
 });
 
 test("a sweep lasts 0.6 s at most; quick clicks all count", async ({

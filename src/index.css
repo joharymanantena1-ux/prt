@@ -692,7 +692,8 @@ dialog::backdrop {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--bg);
+  /* Un vert franc : le fond forêt grisait les dessins clairs. */
+  background: #17503d;
   opacity: 0;
   pointer-events: none;
 }
@@ -945,13 +946,23 @@ dialog::backdrop {
     & .hero-figure {
       will-change: transform, opacity;
     }
-    /* L'entrée, puis trois arrêts de 0,55 écran et deux glissements de 0,85. */
-    & .gallery {
+    /* Sur un écran haut, la carte grandit et descend un peu. */
+    & .projects {
       --wide: 58cqw;
-      --high: min(58cqw / 1.55, 100svh - var(--bar) - 278px);
-      --top: calc(var(--bar) + 78px);
-      height: 515vh;
-      height: calc(100svh + 415vh);
+      --high: min(58cqw / 1.42, 100svh - var(--bar) - 278px);
+      --free: max(0px, 100svh - var(--bar) - 278px - var(--high));
+      --top: calc(var(--bar) + 78px + 0.3 * var(--free));
+    }
+    /* La suite remonte dans le vide laissé sous les textes. */
+    & .others {
+      position: relative;
+      margin-top: calc(-0.7 * var(--free));
+      padding-top: calc(0.6 * var(--space));
+    }
+    /* L'entrée, puis trois arrêts de 0,4 écran et deux glissements de 0,65. */
+    & .gallery {
+      height: 430vh;
+      height: calc(100svh + 330vh);
       margin-inline: calc(-1 * var(--margin));
     }
     & .gallery-stage {
@@ -1080,11 +1091,22 @@ dialog::backdrop {
       font-size: min(5.9cqw, 7rem);
       line-height: 1;
     }
-    & .project:not(:first-child) h3 span {
+    /* L'ancien nom est sorti avant que le nouveau n'entre. */
+    & .project h3 span {
       transform: translateY(135%);
+      transition: transform 0.16s cubic-bezier(0.5, 0, 0.75, 0);
     }
-    & .project:not(:first-child) .project-rest {
+    & .project-rest {
       opacity: 0;
+      transition: opacity 0.16s;
+    }
+    & .gallery[data-told] .project[data-on] h3 span {
+      transform: none;
+      transition: transform 0.28s 0.16s var(--ease);
+    }
+    & .gallery[data-told] .project[data-on] .project-rest {
+      opacity: 1;
+      transition: opacity 0.28s 0.16s;
     }
     & .project-line {
       position: absolute;

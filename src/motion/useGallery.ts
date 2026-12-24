@@ -12,8 +12,8 @@ const STAGE = `(min-width: 1024px) and (min-height: 600px) and ${MOTION}`;
 const ENTER = 0.8;
 /* La vague part de plus bas que l'écran : les textes ont le temps de partir. */
 const DELAY = 0.12;
-const HOLD = 0.55;
-const SLIDE = 0.85;
+const HOLD = 0.4;
+const SLIDE = 0.65;
 
 const clamp = (value: number, low: number, high: number) =>
   Math.max(low, Math.min(high, value));
@@ -118,7 +118,6 @@ export function useGallery(
           back: part(".plane.is-back"),
           front: part(".plane.is-front"),
           name: part("h3 span"),
-          rest: part(".project-rest"),
         };
       },
     );
@@ -150,6 +149,7 @@ export function useGallery(
     let jumped = false;
     let time = 0;
     let shown = -1;
+    let told = false;
 
     const inView = () =>
       !stage.matches || (top < scrolled + screen && top + height > scrolled);
@@ -220,9 +220,14 @@ export function useGallery(
          place sur la courbe. À 1, c'est exactement la galerie. */
       const fan = ease(clamp((open - 0.4) / 0.6, 0, 1));
       const pack = 1 - fan;
-      // Les textes viennent quand les cartes sont presque en place.
-      const told = clamp((open - 0.8) / 0.2, 0, 1);
-      items.forEach(({ card, dim, back, front, name, rest }, i) => {
+      // Les textes viennent quand les cartes sont presque en place. Leur entrée
+      // est une transition (index.css), pas le défilement : la page peut
+      // s'arrêter n'importe où, un nom n'est jamais coupé.
+      if (told !== open > 0.86) {
+        told = !told;
+        el.toggleAttribute("data-told", told);
+      }
+      items.forEach(({ card, dim, back, front }, i) => {
         const at = i * fan - now;
         const far = Math.abs(at);
         // Ce qui ne se voit pas ne coûte rien.
@@ -235,7 +240,7 @@ export function useGallery(
             `translate(${(x * width).toFixed(1)}px, ${(y * width).toFixed(1)}px) rotate(${(turn + pack * FAN[i]).toFixed(2)}deg) scale(${(scale * (1 - 0.1 * pack)).toFixed(4)})`,
           );
           put(dim, "visibility", far < 0.01 ? "hidden" : "");
-          put(dim, "opacity", (0.6 * Math.min(1, far)).toFixed(2));
+          put(dim, "opacity", (0.82 * Math.min(1, far)).toFixed(2));
           // L'écran traîne un peu, le téléphone devance la carte. Rien ne bouge
           // dans une carte pendant l'éventail : elle ne se redessine pas.
           // Ni pendant qu'un dessin se lance : la place finale est déjà prise.
@@ -255,14 +260,6 @@ export function useGallery(
             `translateX(${(0.045 * shift).toFixed(1)}px)`,
           );
         }
-        // Un nom est tout à fait sorti avant que l'autre n'entre.
-        put(
-          name,
-          "transform",
-          `translateY(${(clamp((i - now) / 0.46 + 1 - told, -1, 1) * 135).toFixed(1)}%)`,
-        );
-        const near = clamp(1 - Math.abs(i - now) / 0.3, 0, 1);
-        put(rest, "opacity", (told * near).toFixed(2));
       });
       mark(now);
     };
@@ -493,6 +490,8 @@ export function useGallery(
         onFrame(glide);
         return;
       }
+      told = false;
+      el.removeAttribute("data-told");
       written.forEach((_, piece) => piece.removeAttribute("style"));
       written.clear();
       follow();
