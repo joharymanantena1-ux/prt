@@ -1,797 +1,647 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-const sizes = [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920];
-
-/* L'écran d'accueil ne se joue qu'à la première visite : on le marque comme vu
-   pour tous les tests, sauf ceux qui l'étudient (ils lèvent le drapeau eux-mêmes,
-   les scripts d'init s'exécutant dans l'ordre d'ajout). */
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("portfolio-intro-seen", "1");
-    // Le site s'ouvre en anglais par défaut ; les assertions sont en français.
-    localStorage.setItem("portfolio-lang", "fr");
+/* Sans l'écran d'ouverture ni le bandeau cookies, sauf dans leurs tests. */
+const quiet = async (page: Page) =>
+  page.addInitScript(() => {
+    sessionStorage.setItem("jm-intro", "1");
+    if (!localStorage.getItem("cookie-consent"))
+      localStorage.setItem("cookie-consent", "denied");
   });
-});
+const scrollTo = (page: Page, y: number) =>
+  page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
+const sceneTop = (page: Page, step: number) =>
+  page.evaluate((index) => {
+    const track = document.querySelector<HTMLElement>(".track")!;
+    const top = track.getBoundingClientRect().top + scrollY;
+    return top + ((track.offsetHeight - innerHeight) * (index + 0.5)) / 3;
+  }, step);
+const dialog = (page: Page) => page.locator("dialog.detail");
+const title = (page: Page) => page.locator("#detail-title");
 
-for (const width of sizes) {
-  test(`layout and navigation at ${width}px`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    await page.setViewportSize({ width, height: width < 768 ? 844 : 1080 });
-    await page.addInitScript(() =>
-      localStorage.setItem("cookie-consent", "denied"),
-    );
-    await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const action = page.locator(".hero-actions .button-primary");
-    const box = await action.boundingBox();
-    expect(box!.y + box!.height).toBeLessThan(width < 768 ? 620 : 1000);
-    await expect(page.locator("#accueil")).not.toContainText("Disponible");
-    for (const id of [
-      "accueil",
-      "projets",
-      "apropos",
-      "competences",
-      "parcours",
-      "contact",
-    ]) {
-      await page.locator(`#${id}`).scrollIntoViewIfNeeded();
-      await expect(page.locator(`#${id} h1, #${id} h2`).first()).toBeVisible();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth,
-        ),
-      ).toBe(true);
-    }
-    // La liste des missions vit sur la page : on déplie un détail au passage.
-    // Cinq missions affichées, le reste à la demande.
-    await expect(page.locator(".mission-row")).toHaveCount(5);
-    await page.locator(".mission-row summary").first().click();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await page.locator(".mission-row summary").first().click();
-    if (width < 768) {
+test.beforeEach(({ page }) => quiet(page));
+
+for (const width of [320, 360, 375, 430, 768, 834, 1024, 1366, 1440, 1920]) {
+  test(`fits ${width}px in both languages`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width < 1024 ? 800 : 900 });
+    for (const path of ["/", "/fr"]) {
+      await page.goto(path);
+      await page.evaluate(() => document.fonts.ready);
       await page
-        .getByRole("button", { name: "Ouvrir le menu", exact: true })
+        .getByRole("button", { name: /Show all|Tout afficher/ })
         .click();
-      await expect(page.locator("#mobile-menu")).toBeVisible();
-      await page.locator('#mobile-menu a[href="#projets"]').click();
-      await expect(page.locator("#mobile-menu")).not.toBeVisible();
-      await expect(page).toHaveURL(/#projets$/);
-      await expect
-        .poll(() =>
-          page
-            .locator("#projets")
-            .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
-        )
-        .toBe(80);
+      const problems = await page.evaluate(() => {
+        const found: string[] = [];
+        if (document.documentElement.scrollWidth > innerWidth)
+          found.push("la page défile sur le côté");
+        const texts =
+          "h1 .line > span, h2, h3, .hero-role > *, .bar a, .bar button, .button, .contact-mail, .path-where, .other-name";
+        for (const el of document.querySelectorAll<HTMLElement>(texts)) {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const box = range.getBoundingClientRect();
+          if (box.width && (box.right > innerWidth + 1 || box.left < -1))
+            found.push(`${el.className || el.tagName}: ${el.textContent}`);
+        }
+        return found;
+      });
+      expect(problems, path).toEqual([]);
     }
-    expect(errors).toEqual([]);
   });
 }
 
-test("mobile dialog traps focus, closes with Escape and restores scrolling", async ({
+test("every page is clean: console, status, title, language", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  const trigger = page.getByRole("button", {
-    name: "Ouvrir le menu",
-    exact: true,
+  const logs: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() !== "log") logs.push(message.text());
   });
-  await trigger.click();
-  await expect(
-    page.getByRole("button", { name: "Fermer le menu", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  expect(
-    await page.evaluate(
-      () => document.activeElement?.closest("dialog") !== null,
-    ),
-  ).toBe(true);
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
-  await trigger.click();
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(page.locator("#mobile-menu")).not.toBeVisible();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
-});
-
-test("case studies show little text and open a detailed, browsable modal", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-
-  // La vitrine reste légère : nom, accroche, trois technos, un bouton.
-  const panels = page.locator(".showcase-panel");
-  await expect(panels).toHaveCount(3);
-  for (const name of ["BeautyBay", "Levitation", "Konecta"]) {
-    await expect(
-      page
-        .locator(".showcase")
-        .getByRole("heading", { level: 3, name, exact: true }),
-    ).toBeVisible();
-  }
-  await expect(page.locator(".showcase")).not.toContainText("L’enjeu");
-  await expect(panels.first().locator(".showcase-tags li")).toHaveCount(3);
-
-  // Tout le panneau est cliquable, pas seulement le bouton : on clique sur le
-  // nom, en haut de la pile (avant que le panneau suivant ne le recouvre).
-  const modal = page.locator(".modal-case");
-  await page.evaluate(() => {
-    const top = document
-      .querySelector(".showcase")!
-      .getBoundingClientRect().top;
-    window.scrollTo({ top: scrollY + top - 140, behavior: "instant" });
-  });
-  const title = await panels.first().locator("h3").boundingBox();
-  await page.mouse.click(title!.x + 20, title!.y + title!.height / 2);
-  await expect(modal).toBeVisible();
-  await expect(modal.getByRole("heading", { level: 2 })).toHaveText(
-    "BeautyBay",
-  );
-  await expect(modal.locator(".case-story")).toContainText("L’enjeu");
-  await expect(
-    modal.getByRole("link", { name: /Voir le site/ }),
-  ).toHaveAttribute("href", "https://www.beautybay.com");
-
-  // D'une étude de cas à l'autre sans refermer ; le focus reste en place.
-  const next = modal.locator(".case-detail-nav button").last();
-  await next.focus();
-  await page.keyboard.press("Enter");
-  await expect(modal.getByRole("heading", { level: 2 })).toHaveText(
-    "Levitation",
-  );
-  await expect(next).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(modal.getByRole("heading", { level: 2 })).toHaveText("Konecta");
-  await expect(modal).toContainText("Présentation sur demande");
-  await page.keyboard.press("Enter");
-  await expect(modal.getByRole("heading", { level: 2 })).toHaveText(
-    "BeautyBay",
-  );
-
-  // Échap ferme et rend le focus au bouton du panneau d'origine.
-  await page.keyboard.press("Escape");
-  await expect(modal).toBeHidden();
-  await expect(panels.first().locator(".showcase-open")).toBeFocused();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
-
-  // Pile formée (les trois panneaux collés) : en remontant au clavier, le
-  // bouton du premier panneau ne doit pas rester caché sous les autres.
-  await page.setViewportSize({ width: 1440, height: 900 });
-  // Défilement instantané : sinon on mesurerait un bouton encore hors écran.
-  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
-  await panels.last().locator(".showcase-open").focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Shift+Tab");
-  const first = panels.first().locator(".showcase-open");
-  await expect(first).toBeFocused();
-  const box = (await first.boundingBox())!;
-  const covered = await page.evaluate(
-    ({ x, y }) =>
-      !document
-        .elementFromPoint(x, y)
-        ?.closest(".showcase-item")
-        ?.contains(document.activeElement),
-    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  );
-  expect(covered, "focused button hidden under another panel").toBe(false);
-});
-
-test("professional missions stay on the page, coursework lives in the modal", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-
-  // Les missions sont lisibles sans ouvrir quoi que ce soit.
-  const missions = page.locator(".mission-list");
-  await expect(missions.getByRole("heading", { level: 3 })).toHaveText(
-    "Autres missions professionnelles",
-  );
-  // Cinq lignes d'abord, les dix autres derrière un bouton, et repli possible.
-  await expect(missions.locator(".mission-row")).toHaveCount(5);
-  const more = missions.getByRole("button", {
-    name: "Afficher les 10 autres missions",
-  });
-  await more.click();
-  await expect(missions.locator(".mission-row")).toHaveCount(15);
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await missions.getByRole("button", { name: "Réduire la liste" }).click();
-  await expect(missions.locator(".mission-row")).toHaveCount(5);
-  // Les études de cas racontées au-dessus ne sont pas répétées ici.
-  await expect(missions).not.toContainText("BeautyBay – Web & Mobile");
-  // Aucun projet de formation sur la page.
-  await expect(page.locator("#projets")).not.toContainText("ProjetKidoro");
-  await expect(page.locator("#projets")).not.toContainText("Objectif :");
-
-  // Le détail d'une mission est accessible au clic, et refermable.
-  const first = missions.locator(".mission-row").first();
-  await expect(first.locator(".mission-detail")).toBeHidden();
-  await first.locator("summary").click();
-  await expect(first.locator(".mission-detail")).toBeVisible();
-  await expect(first).toContainText("Shopify");
-  await first.locator("summary").click();
-  await expect(first.locator(".mission-detail")).toBeHidden();
-
-  // La recherche filtre la liste.
-  await page.getByRole("searchbox").fill("Shopify");
-  // Une recherche montre tous ses résultats, sans bouton.
-  await expect(missions.locator(".mission-row")).toHaveCount(6);
-  await expect(missions.locator('[role="status"]')).toContainText("6 missions");
-  await expect(missions.locator(".mission-more")).toHaveCount(0);
-  await page.getByRole("searchbox").fill("aucune-mission");
-  await expect(missions.locator(".mission-row")).toHaveCount(0);
-  await expect(missions.locator(".archive-empty")).toBeVisible();
-  await page.getByRole("searchbox").fill("");
-  await expect(missions.locator(".mission-row")).toHaveCount(5);
-});
-
-test("language and theme persist; English and light mode fit the narrowest screen", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.getByRole("button", { name: "Switch to English" }).click();
-  await page.getByRole("button", { name: "Switch to light mode" }).click();
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await expect(page.locator(".hero-title")).toHaveText(
-    "Code.Purpose.Real impact.",
-  );
-  for (const id of [
-    "accueil",
-    "projets",
-    "apropos",
-    "competences",
-    "parcours",
-    "contact",
+  page.on("pageerror", (error) => logs.push(error.message));
+  for (const [path, lang] of [
+    ["/", "en"],
+    ["/fr", "fr"],
   ]) {
-    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await expect(page).toHaveTitle(
+      "Johary Manantena | Software Engineer · AI Enthusiast",
+    );
+    await expect(page.locator("h1")).toHaveText("Johary Manantena");
+    await scrollTo(page, 99999);
+  }
+  expect(logs).toEqual([]);
+
+  const lost = await page.goto("/rien/du/tout");
+  expect(lost?.status()).toBe(404);
+  await expect(page.getByText("This page doesn’t exist.")).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex",
+  );
+  await page.getByRole("link", { name: "Retour à l’accueil" }).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  await expect(page.locator("h1")).toHaveText("Johary Manantena");
+  // Seul le statut 404 demandé par le test peut être signalé.
+  expect(logs.filter((text) => !text.includes("404"))).toEqual([]);
+});
+
+test("the content follows the brief: order, one main action, banned words", async ({
+  page,
+}) => {
+  for (const path of ["/", "/fr"]) {
+    const html = await (await page.request.get(path)).text();
+    const text = html.replace(/(href|src|srcset|content)="https?:[^"]*"/g, "");
+    expect(text).not.toMatch(
+      /full[\s-]?stack|UI\s?\/\s?UX|big data|30\s?%|ERPNext|DayByDay|Cryptomoney/i,
+    );
+    expect(html).toContain("AI Enthusiast");
+    await page.goto(path);
+    expect(
+      await page
+        .locator("main > section")
+        .evaluateAll((all) => all.map((section) => section.id)),
+    ).toEqual(["accueil", "projets", "apropos", "competences", "contact"]);
+    await expect(page.locator(".path li")).toHaveCount(4);
+    await expect(page.locator(".hero .button")).toHaveCount(1);
+  }
+});
+
+test("without JavaScript, or if the site fails to start, all is readable", async ({
+  browser,
+}) => {
+  const visible = async (page: Page) => {
+    for (const name of ["BeautyBay", "Levitation", "Konecta"])
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toBeVisible();
+    expect(
+      await page
+        .locator(".project")
+        .evaluateAll((all) => all.map((el) => getComputedStyle(el).opacity)),
+    ).toEqual(["1", "1", "1"]);
+    // Aucun bloc citron ne reste posé sur un visuel.
+    expect(
+      await page.locator(".cover").evaluateAll((covers) =>
+        covers.every((el) => {
+          const box = el.getBoundingClientRect();
+          const parent = el.parentElement!.getBoundingClientRect();
+          return box.left >= parent.right - 1 || !box.width;
+        }),
+      ),
+    ).toBe(true);
+    await expect(page.locator(".contact-mail")).toBeVisible();
+    await expect(page.locator(".contact-form")).toBeHidden();
+  };
+  const off = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 1440, height: 900 },
+  });
+  const plain = await off.newPage();
+  await plain.goto("/fr");
+  await expect(plain.locator("h1")).toBeVisible();
+  await visible(plain);
+  await off.close();
+
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  const broken = await context.newPage();
+  await broken.route("**/assets/*.js", (route) => route.abort());
+  await broken.goto("/fr");
+  await broken.waitForTimeout(1800);
+  await visible(broken);
+  await context.close();
+});
+
+test("the pinned scene changes project with the scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  for (const [step, name] of ["BeautyBay", "Levitation", "Konecta"].entries()) {
+    await scrollTo(page, await sceneTop(page, step));
+    await expect(page.locator(".project[data-on] h3")).toHaveText(name);
+    await expect(page.locator(".project[data-on]")).toHaveCount(1);
+    await expect(page.locator(".scene-count")).toHaveText(`${step + 1} / 3`);
+    expect(
+      await page
+        .locator(".scene")
+        .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+    ).toBe(0);
+  }
+  // D'un bout à l'autre d'un coup : le dernier projet demandé gagne.
+  await scrollTo(page, await sceneTop(page, 0));
+  await scrollTo(page, await sceneTop(page, 2));
+  await scrollTo(page, await sceneTop(page, 1));
+  await expect(page.locator(".project[data-on] h3")).toHaveText("Levitation");
+});
+
+test("the keyboard reaches each project, seen and not covered", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const links = page.locator(".project .text-link");
+  await page.locator(".hero .button").focus();
+  for (let step = 0; step < 3; step++) {
+    await page.keyboard.press("Tab");
+    await expect(links.nth(step)).toBeFocused();
+    await page.waitForTimeout(600);
+    expect(
+      await links.nth(step).evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const top = document.elementFromPoint(
+          box.left + 10,
+          box.top + box.height / 2,
+        );
+        return el.contains(top) && getComputedStyle(el).outlineStyle;
+      }),
+    ).toBe("solid");
+  }
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(".project[data-on] h3")).toHaveText("Levitation");
+});
+
+for (const setting of ["phone", "reduced motion"]) {
+  test(`no pinned scene: ${setting}`, async ({ page }) => {
+    if (setting === "phone")
+      await page.setViewportSize({ width: 375, height: 812 });
+    else {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+    }
+    await page.goto("/");
+    expect(
+      await page
+        .locator(".project")
+        .evaluateAll((all) => all.map((el) => getComputedStyle(el).opacity)),
+    ).toEqual(["1", "1", "1"]);
+    await expect(page.locator(".scene")).toHaveCSS("position", "static");
+    const art = page.locator(".project-art").nth(1);
+    await art.scrollIntoViewIfNeeded();
+    await expect(art).toHaveAttribute("data-seen", "");
+  });
+}
+
+test("a project opens with its address, browses and closes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  await scrollTo(page, await sceneTop(page, 1));
+  const link = page.getByRole("link", { name: "Voir le projet Levitation" });
+  await expect(page.locator(".project[data-on] h3")).toHaveText("Levitation");
+  const before = await page.evaluate(() => scrollY);
+  await link.click();
+  await expect(title(page)).toHaveText("Levitation");
+  await expect(page).toHaveURL(/\/fr#levitation$/);
+  await expect(dialog(page)).toContainText("Développeur frontend");
+  await expect(dialog(page)).toContainText("Illustration, pas une capture");
+
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(title(page)).toHaveText("Konecta");
+  await expect(page).toHaveURL(/#konecta$/);
+  await page.getByRole("button", { name: "Suivant" }).click();
+  await expect(title(page)).toHaveText("BeautyBay");
+  await page.getByRole("button", { name: "Précédent" }).click();
+  await expect(title(page)).toHaveText("Konecta");
+
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/fr$/);
+  expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(
+    3,
+  );
+  await expect(link).toBeFocused();
+
+  // Bouton retour, puis suivant, du navigateur.
+  await link.click();
+  await expect(dialog(page)).toBeVisible();
+  await page.goBack();
+  await expect(dialog(page)).toBeHidden();
+  await page.goForward();
+  await expect(title(page)).toHaveText("Levitation");
+
+  // Arrivée directe par un lien envoyé : ouvert tout de suite, puis fermé.
+  await page.goto("about:blank");
+  await page.goto("/fr#konecta");
+  await expect(title(page)).toHaveText("Konecta");
+  await page.getByRole("button", { name: "Fermer" }).click();
+  await expect(dialog(page)).toBeHidden();
+  await expect(page).toHaveURL(/#projets$/);
+});
+
+test("contact opens under the sweep and focuses its title", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  await page.locator(".hero .button").click();
+  await expect(page.locator(".sweep")).toBeAttached();
+  await expect(page.locator("#contact-title")).toBeFocused();
+  await expect(page.locator(".sweep")).toHaveCount(0);
+  await expect(page).toHaveURL(/#contact$/);
+  await expect(page.locator("html")).toHaveAttribute("data-zone", "contact");
+  await page.goBack();
+  await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
+  // Arrivée directe.
+  await page.goto("about:blank");
+  await page.goto("/#contact");
+  await expect(page.locator("#contact-title")).toBeInViewport();
+});
+
+test("a sweep lasts 0.6 s at most; quick clicks all count", async ({
+  page,
+}) => {
+  await page.goto("/fr");
+  // Durée écrite dans les animations : l'horloge dépendrait de la machine.
+  const phases = await page.evaluate(async () => {
+    const ends: Record<string, number> = {};
+    const play = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const animation = play.call(this, frames, options);
+      const phase = JSON.stringify(frames);
+      const end = Number(animation.effect!.getComputedTiming().endTime);
+      ends[phase] = Math.max(ends[phase] ?? 0, end);
+      return animation;
+    };
+    document.querySelector<HTMLElement>(".language")!.click();
+    await new Promise((done) => setTimeout(done, 1200));
+    Element.prototype.animate = play;
+    return Object.values(ends);
+  });
+  expect(phases).toHaveLength(2);
+  expect(phases[0] + phases[1]).toBeLessThanOrEqual(600);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>(".language")!.click();
+    document.querySelector<HTMLElement>(".hero .button")!.click();
+  });
+  await expect(page.locator("#contact-title")).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page).toHaveURL(/\/fr#contact$/);
+});
+
+test("changing language keeps the place and the message being written", async ({
+  page,
+}) => {
+  await page.goto("/fr");
+  await page.getByLabel(/^Message/).fill("Un début de message");
+  await page.locator(".language").click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("#contact-title")).toHaveText("Let’s talk.");
+  await expect(page.getByLabel(/^Message/)).toHaveValue("Un début de message");
+  await expect(page.getByLabel(/^Message/)).toBeInViewport();
+  await page.goBack();
+  await expect(page.locator("#contact-title")).toHaveText("Parlons-en.");
+});
+
+test("the phone menu traps focus and leads to the section", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/fr");
+  const open = page.getByRole("button", { name: "Ouvrir le menu" });
+  const menu = page.locator("dialog.menu");
+  await open.click();
+  await expect(menu).toBeVisible();
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press("Tab");
     expect(
       await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
+        () =>
+          document.activeElement === document.body ||
+          Boolean(document.activeElement?.closest("dialog.menu")),
       ),
     ).toBe(true);
   }
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await menu.getByRole("link", { name: "À propos" }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator("#about-title")).toBeFocused();
+  await expect(page.locator("#about-title")).toBeInViewport();
+  await open.click();
+  await menu.getByRole("link", { name: "Me contacter" }).click();
+  await expect(page.locator("#contact-title")).toBeFocused();
 });
 
-test("brand marks load and keep the client names readable", async ({
+test("other projects: five, then all, with a preview under the mouse", async ({
   page,
 }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  const rows = page.locator(".others li:visible");
+  await expect(rows).toHaveCount(5);
+  await page.getByRole("button", { name: "Tout afficher" }).click();
+  await expect(rows).toHaveCount(12);
+  await page.getByRole("button", { name: "Réduire" }).click();
+  await expect(rows).toHaveCount(5);
+  await rows.first().scrollIntoViewIfNeeded();
+  await rows.first().hover();
+  await expect(page.locator(".preview")).toHaveAttribute("data-on", "");
+  await expect(page.locator(".preview > div:not([hidden])")).toHaveCount(1);
+  await page.mouse.move(20, 20);
+  await expect(page.locator(".preview")).not.toHaveAttribute("data-on", "");
+});
 
-  // Le mur de logos clients : les noms restent dans le DOM pour les lecteurs
-  // d'écran (et en repli si le navigateur ne masque pas).
-  const wall = page.locator(".client-names");
-  for (const name of [
-    "Paul Beuscher",
-    "Musier Paris",
-    "The Cool Republic",
-    "Finger in the Nose",
-  ]) {
-    await expect(wall).toContainText(name);
-  }
-  await expect(wall.locator(".brand-mark")).toHaveCount(4);
+test("the skills band stops on hover, focus and with its button", async ({
+  page,
+}) => {
+  await page.goto("/fr");
+  const track = page.locator(".band-track");
+  const state = (value: string) =>
+    expect(track).toHaveCSS("animation-play-state", value);
+  await page.locator(".band").scrollIntoViewIfNeeded();
+  await page.mouse.move(5, 5);
+  await state("running");
+  await page.locator(".band ul").first().hover({ force: true });
+  await state("paused");
+  await page.mouse.move(5, 5);
+  await state("running");
+  await page.getByRole("button", { name: "Mettre en pause" }).focus();
+  await state("paused");
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await state("paused");
+  await expect(page.getByRole("button", { name: "Relancer" })).toBeVisible();
+});
 
-  // Chaque mission professionnelle a son aperçu (marque, ou monogramme quand
-  // elle manque) ; les projets académiques n'en ont pas.
-  const missions = page.locator(".mission-list");
-  await missions.locator(".mission-more").click();
-  await expect(missions.locator(".mission-mark")).toHaveCount(15);
-  // 13 missions ont une marque ; deux ont un monogramme.
-  await expect(missions.locator(".mission-mark .brand-mark")).toHaveCount(13);
+test.describe("opening screen", () => {
+  test.beforeEach(({ page }) =>
+    page.addInitScript(() => {
+      if (sessionStorage.getItem("seen-by-test")) return;
+      sessionStorage.setItem("seen-by-test", "1");
+      sessionStorage.removeItem("jm-intro");
+    }),
+  );
+  const intro = (page: Page) => page.locator("#intro");
 
-  // Chaque masque doit vraiment se charger : un asset renommé ne casse rien
-  // visiblement, la marque disparaît juste en silence.
-  const urls = await page
-    .locator(".brand-mark")
-    .evaluateAll((els) => [
-      ...new Set(
-        els.map((el) =>
-          getComputedStyle(el).maskImage.replace(/^url\("?|"?\)$/g, ""),
-        ),
+  test("plays 1.5 s at most, once per session", async ({ page }) => {
+    await page.goto("/fr", { waitUntil: "commit" });
+    await expect(intro(page)).toBeVisible();
+    await expect(intro(page)).toHaveCount(0, { timeout: 4000 });
+    const ends = await page.evaluate(() =>
+      Math.max(
+        ...[...document.styleSheets]
+          .flatMap((sheet) => [...sheet.cssRules])
+          .filter(
+            (rule): rule is CSSStyleRule =>
+              rule instanceof CSSStyleRule &&
+              rule.selectorText === ".intro-band",
+          )
+          // 0,6 s + 3 décalages de 0,025 s + 0,72 s
+          .map((rule) => (rule.style.animation.includes("0.72s") ? 1.395 : 9)),
       ),
-    ]);
-  // …ainsi que les logos incrustés dans les maquettes des études de cas : BB
-  // au centre de ses deux écrans, Konecta dans l'en-tête de l'app chauffeur.
-  const artLogos = await page
-    .locator(".showcase-svg image")
-    .evaluateAll((els) => els.map((el) => el.getAttribute("href")));
-  expect(artLogos.length).toBe(3);
-  urls.push(...artLogos.map((href) => new URL(href!, page.url()).href));
-  expect(urls.length).toBeGreaterThan(4);
-  for (const url of urls) {
-    expect(url, "mask-image must be set").toMatch(/^https?:/);
-    const response = await page.request.get(url);
-    expect(response.status(), `${url} should be served`).toBe(200);
-  }
-});
-
-test("the navigation marks the section being read", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
-  const nav = page.locator(".desktop-nav");
-  const current = () =>
-    page.evaluate(
-      () =>
-        document.querySelector('.site-header [aria-current="true"]')
-          ?.textContent ?? null,
     );
-  const goTo = (id: string) =>
-    page.evaluate((target) => {
-      const el = document.getElementById(target)!;
-      window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 100);
-    }, id);
-
-  // Dans le hero, aucune section de la navigation n'est active.
-  expect(await current()).toBeNull();
-  await goTo("projets");
-  await expect(nav.getByRole("link", { name: "Projets" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await goTo("parcours");
-  await expect(nav.getByRole("link", { name: "Parcours" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await expect(nav.getByRole("link", { name: "Projets" })).not.toHaveAttribute(
-    "aria-current",
-  );
-  await goTo("contact");
-  await expect(page.locator(".nav-contact")).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-});
-
-test("the navigation indicator slides under the section being read", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
-  const nav = page.locator(".desktop-nav");
-  const bar = page.locator(".nav-indicator");
-  const goTo = (id: string) =>
-    page.evaluate((target) => {
-      const el = document.getElementById(target)!;
-      window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 100);
-    }, id);
-  const opacity = () =>
-    bar.evaluate((el) => Number(getComputedStyle(el).opacity));
-  // L'écart entre la barre et le lien, une fois le glissement terminé.
-  const offset = (name: string) =>
-    page.evaluate((label) => {
-      const link = [...document.querySelectorAll(".desktop-nav a")].find(
-        (a) => a.textContent === label,
-      )!;
-      const a = link.getBoundingClientRect();
-      const b = document
-        .querySelector(".nav-indicator")!
-        .getBoundingClientRect();
-      return Math.abs(a.left - b.left) + Math.abs(a.width - b.width);
-    }, name);
-
-  // Dans le hero, aucun lien n'est actif : pas de barre.
-  expect(await opacity()).toBe(0);
-  await goTo("projets");
-  await expect.poll(opacity).toBe(1);
-  await expect.poll(() => offset("Projets")).toBeLessThan(1);
-  // Expertise n'a pas de lien : la barre s'efface sur place…
-  await goTo("competences");
-  await expect.poll(opacity).toBe(0);
-  // … et reparaît sous Parcours.
-  await goTo("parcours");
-  await expect.poll(opacity).toBe(1);
-  await expect.poll(() => offset("Parcours")).toBeLessThan(1);
-  await expect(nav.getByRole("link", { name: "Parcours" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-});
-
-test("section titles compose line by line and still read as one sentence", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
-  const title = page.locator("#about-title");
-  await expect(title).toHaveText("Comprendre. Construire. Faire avancer.");
-  const lift = () =>
-    title
-      .locator(".title-line > span")
-      .evaluateAll((els) =>
-        els.map((el) => new DOMMatrix(getComputedStyle(el).transform).m42),
-      );
-  // Sous la ligne de flottaison, chaque ligne attend sous son masque.
-  const hidden = await lift();
-  expect(hidden).toHaveLength(3);
-  expect(hidden.every((y) => y > 0)).toBe(true);
-  // À l'arrivée, elles montent toutes à leur place.
-  await page.evaluate(() => {
-    const el = document.getElementById("about-title")!;
-    window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 300);
+    expect(ends).toBeLessThanOrEqual(1.5);
+    await page.evaluate(() => sessionStorage.setItem("jm-intro", "1"));
+    await page.reload();
+    await expect(intro(page)).toHaveCount(0);
   });
-  await expect
-    .poll(async () => (await lift()).every((y) => y === 0))
-    .toBe(true);
-});
 
-test("the hero recedes in three planes as it scrolls away", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
-  const shift = (selector: string) =>
-    page
-      .locator(selector)
-      .evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
-  await page.evaluate(() => window.scrollTo(0, 400));
-  // Le fond (plaque) recule plus que la photo ; le texte, lui, avance.
-  await expect.poll(() => shift(".portrait-art")).toBeGreaterThan(30);
-  const plate = await shift(".portrait-art");
-  const photo = await shift(".hero-portrait picture");
-  const copy = await shift(".hero-copy");
-  expect(photo).toBeGreaterThan(0);
-  expect(plate).toBeGreaterThan(photo);
-  expect(copy).toBeLessThan(0);
-});
-
-test("the timeline draws itself as it is read", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.addStyleTag({ content: "html{scroll-behavior:auto!important}" });
-  const progress = () =>
-    page.locator(".timeline").evaluate((el) => {
-      const m = getComputedStyle(el, "::after").transform;
-      return m === "none"
-        ? 1
-        : Number(m.match(/matrix\(([^)]+)\)/)![1].split(",")[3]);
+  for (const way of ["button", "Escape", "wheel"])
+    test(`is skipped with ${way}`, async ({ page }) => {
+      // Sans l'app : rien d'autre ne peut fermer l'écran avant le geste.
+      await page.goto("/fr", { waitUntil: "commit" });
+      await expect(intro(page)).toBeVisible();
+      if (way === "button")
+        await page.getByRole("button", { name: "Passer" }).click();
+      else if (way === "Escape") await page.keyboard.press("Escape");
+      else await page.mouse.wheel(0, 50);
+      await expect(intro(page)).toHaveCount(0, { timeout: 500 });
+      await expect(page.locator("#root")).not.toHaveAttribute("inert", "");
     });
-  const litDots = () =>
-    page
-      .locator(".timeline-entry")
-      .evaluateAll(
-        (els) =>
-          els.filter(
-            (el) =>
-              getComputedStyle(el, "::before").backgroundColor ===
-              getComputedStyle(document.querySelector(".timeline")!, "::after")
-                .backgroundColor,
-          ).length,
-      );
 
-  // Avant la frise : rien de tracé, aucune étape allumée.
-  await page.evaluate(() => {
-    const t = document.querySelector(".timeline")!;
-    window.scrollTo(0, t.getBoundingClientRect().top + scrollY - innerHeight);
-  });
-  await expect.poll(progress).toBeLessThan(0.05);
-  expect(await litDots()).toBe(0);
-
-  // Frise lue en entier : ligne complète, toutes les étapes allumées.
-  await page.evaluate(() => {
-    const t = document.querySelector(".timeline")!;
-    window.scrollTo(0, t.getBoundingClientRect().bottom + scrollY);
-  });
-  await expect.poll(progress).toBeGreaterThan(0.99);
-  await expect
-    .poll(litDots)
-    .toBe(await page.locator(".timeline-entry").count());
-});
-
-test("scroll reveals end up visible and never keep content hidden", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  // Below the fold, blocks start hidden; walking the page must reveal them all.
-  await expect(
-    page.locator('.reveal[data-revealed="false"]').first(),
-  ).toBeAttached();
-  await page.evaluate(async () => {
-    for (let y = 0; y < document.body.scrollHeight; y += 600) {
-      window.scrollTo(0, y);
-      await new Promise((r) => setTimeout(r, 90));
-    }
-  });
-  // Marge large : sous charge, la traversée de la page et les transitions de
-  // 0,65 s peuvent dépasser le délai d'attente par défaut.
-  await expect
-    .poll(() => page.locator('.reveal[data-revealed="false"]').count(), {
-      timeout: 20000,
-    })
-    .toBe(0);
-  // …and the fade must actually finish, not stay stuck mid-transition.
-  await expect
-    .poll(
-      () =>
-        page
-          .locator(".reveal")
-          .evaluateAll(
-            (els) =>
-              els.filter((el) => Number(getComputedStyle(el).opacity) < 1)
-                .length,
-          ),
-      { timeout: 20000 },
-    )
-    .toBe(0);
-});
-
-test("an unknown path renders the branded 404 instead of the portfolio", async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/cette-page-nexiste-pas");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "n’existe pas",
-  );
-  await expect(page.locator("#accueil")).toHaveCount(0);
-  await expect(
-    page.getByRole("link", { name: /Retour au portfolio/ }),
-  ).toHaveAttribute("href", "/");
-  expect(errors).toEqual([]);
-});
-
-test.describe("welcome screen", () => {
-  // Les scripts d'init s'ajoutent dans l'ordre : celui-ci défait le drapeau
-  // posé par le beforeEach, on retrouve donc une première visite.
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() =>
-      localStorage.removeItem("portfolio-intro-seen"),
-    );
-  });
-
-  test("plays on the first visit, can be skipped, and never replays", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    const intro = page.locator("#intro");
-    await expect(intro).toBeVisible();
-    // Le hero est déjà rendu dessous : l'écran couvre, il ne bloque pas le rendu.
-    await expect(page.locator(".hero-title")).toHaveCount(1);
-    await expect(intro).toContainText("Johary Manantena");
-    await expect(
-      page.getByRole("dialog", { name: "Écran d’accueil" }),
-    ).toBeVisible();
-
-    const skip = page.getByRole("button", { name: "Passer" });
-    await expect(skip).toBeVisible();
-    await skip.click();
-    await expect(intro).toHaveCount(0);
-    // La page redevient défilable et la navigation fonctionne.
-    expect(
-      await page.evaluate(() =>
-        document.documentElement.classList.contains("intro-active"),
-      ),
-    ).toBe(false);
-    await page.locator('.hero-actions a[href="#projets"]').click();
-    await expect(page).toHaveURL(/#projets$/);
-
-    // Une seule fois par navigateur.
-    expect(
-      await page.evaluate(() => localStorage.getItem("portfolio-intro-seen")),
-    ).toBe("1");
-    await page.goto("/");
-    await expect(page.locator("#intro")).toHaveCount(0);
-  });
-
-  test("closes on its own and stays out of the way", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator("#intro")).toBeVisible();
-    // 5,6 s d'animation puis 0,5 s de sortie.
-    await expect(page.locator("#intro")).toHaveCount(0, { timeout: 9000 });
-    expect(await page.evaluate(() => document.body.style.overflow)).toBe("");
-  });
-
-  test("passes a WCAG audit while it is on screen", async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const theme of ["dark", "light"]) {
-      await page.addInitScript(
-        (t) => localStorage.setItem("portfolio-theme", t),
-        theme,
-      );
-      await page.goto("/");
-      await expect(page.locator("#intro")).toBeVisible();
-      // On audite l'état posé : pendant le fondu d'entrée, axe mesure le
-      // contraste d'un texte encore à opacité 0 et signale un faux positif.
-      await page.waitForTimeout(1900);
-      const audit = await new AxeBuilder({ page })
-        .include("#intro")
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-        .analyze();
-      expect(audit.violations, `intro in ${theme} mode`).toEqual([]);
-    }
-  });
-
-  test("never plays under reduced motion", async ({ page }) => {
+  test("never plays with a direct link or reduced motion", async ({ page }) => {
+    await page.goto("/fr#contact", { waitUntil: "commit" });
+    await page.locator("#root").waitFor();
+    await expect(intro(page)).toHaveCount(0);
+    await page.goto("about:blank");
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
-    await expect(page.locator("#intro")).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/fr", { waitUntil: "commit" });
+    await page.locator("#root").waitFor();
+    await expect(intro(page)).toHaveCount(0);
   });
 });
 
-test("analytics makes no request before consent and refusal persists", async ({
+test("reduced motion: no sweep, a static list, everything shown", async ({
   page,
 }) => {
-  const analytics: string[] = [];
-  page.on("request", (request) => {
-    if (/googletagmanager|google-analytics/.test(request.url()))
-      analytics.push(request.url());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/fr");
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (document.querySelector(".sweep")) document.title = "sweep";
+    }).observe(document.body, { childList: true });
   });
-  await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "Accepter", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.reload();
-  await expect(page.locator(".cookie-banner")).toHaveCount(0);
-  expect(analytics).toEqual([]);
+  await page.locator(".hero .button").click();
+  await expect(page.locator("#contact-title")).toBeFocused();
+  await page.locator(".language").click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  expect(await page.title()).not.toBe("sweep");
+  await expect(page.locator(".band ul:visible")).toHaveCount(1);
+  await expect(page.locator(".band-track")).toHaveCSS("animation-name", "none");
 });
 
-test("analytics loads after explicit acceptance", async ({ page }) => {
-  await page.route("https://www.googletagmanager.com/**", (route) =>
-    route.fulfill({ body: "", contentType: "text/javascript" }),
-  );
-  await page.goto("/");
-  await page.getByRole("button", { name: "Accepter", exact: true }).click();
-  await expect(page.locator("#portfolio-analytics")).toHaveCount(1);
-  expect(
-    await page.evaluate(() => localStorage.getItem("cookie-consent")),
-  ).toBe("granted");
-});
+test.describe("cookies", () => {
+  const collect = (page: Page) => {
+    const calls: string[] = [];
+    page.on("request", (request) => {
+      if (/googletagmanager|google-analytics/.test(request.url()))
+        calls.push(request.url());
+    });
+    return calls;
+  };
+  test.beforeEach(async ({ page }) => {
+    await page.route(/googletagmanager|google-analytics/, (route) =>
+      route.fulfill({ body: "" }),
+    );
+    await page.goto("/fr");
+    await page.evaluate(() => localStorage.setItem("cookie-consent", "ask"));
+  });
 
-for (const status of ["success", "failure"] as const) {
-  test(`contact form handles ${status} without sending real messages`, async ({
+  test("nothing is measured before a yes; a no is kept", async ({ page }) => {
+    const calls = collect(page);
+    await page.reload();
+    await expect(page.locator(".cookies")).toBeHidden();
+    await page.locator("#apropos").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Refuser" }).click();
+    await expect(page.locator(".cookies")).toHaveCount(0);
+    await page.reload();
+    await page.locator("#apropos").scrollIntoViewIfNeeded();
+    await expect(page.locator(".cookies")).toHaveCount(0);
+    expect(calls).toEqual([]);
+  });
+
+  test("a yes starts it, and the footer reopens the choice", async ({
     page,
   }) => {
-    let payload: Record<string, string> | undefined;
-    await page.route("**/api/contact", async (route) => {
-      payload = route.request().postDataJSON();
-      await route.fulfill({
-        status: status === "success" ? 200 : 500,
-        json: { result: status === "success" ? "success" : "error" },
-      });
-    });
-    await page.goto("/");
-    await page.getByRole("button", { name: "Refuser", exact: true }).click();
-    await page.locator(".contact-form-details summary").click();
+    const calls = collect(page);
+    await page.reload();
+    await page.locator("#apropos").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Accepter" }).click();
+    await expect.poll(() => calls.length).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Cookies" }).click();
+    await expect(page.getByRole("button", { name: "Refuser" })).toBeFocused();
+    await page.getByRole("button", { name: "Refuser" }).click();
+    expect(
+      await page.evaluate(() => localStorage.getItem("cookie-consent")),
+    ).toBe("denied");
+  });
+});
+
+test.describe("contact form", () => {
+  const fill = async (page: Page) => {
     await page.getByLabel("Nom", { exact: true }).fill("Portfolio QA");
     await page.getByLabel("Email", { exact: true }).fill("test@example.com");
-    await page.getByLabel("Sujet", { exact: true }).fill("Interface test");
-    await page
-      .getByLabel("Message", { exact: true })
-      .fill("This message is intercepted by the browser test.");
-    await page.locator('input[name="consent"]').check();
-    await page.getByRole("button", { name: "Envoyer le message" }).click();
-    await expect(page.locator(".form-submit p")).toContainText(
-      status === "success" ? "Merci" : "Erreur",
-    );
-    expect(payload?.name).toBe("Portfolio QA");
-    expect(payload?.hp_ref).toBe("");
-    expect(payload).not.toHaveProperty("company");
-    if (status === "failure")
-      await expect(page.getByLabel("Message", { exact: true })).not.toHaveValue(
-        "",
-      );
-  });
-}
-
-test("contact form names the problem and accepts a second message", async ({
-  page,
-}) => {
-  const answers = [
-    { status: 422, json: { result: "error", reason: "bad_email" } },
-    { status: 429, json: { result: "error", reason: "rate_limited" } },
-    { status: 504, json: { result: "error", reason: "timeout" } },
-    { status: 200, json: { result: "success" } },
-    { status: 200, json: { result: "success" } },
-  ];
-  await page.route("**/api/contact", (route) =>
-    route.fulfill(answers.shift()!),
-  );
-  await page.goto("/");
-  await page.getByRole("button", { name: "Refuser", exact: true }).click();
-  await page.locator(".contact-form-details summary").click();
-  const email = page.getByLabel("Email", { exact: true });
-  const verdict = page.locator("#contact-verdict");
-  const send = page.getByRole("button", { name: "Envoyer le message" });
-  const fill = async () => {
-    await page.getByLabel("Nom", { exact: true }).fill("Portfolio QA");
-    await email.fill("test@example.com");
-    await page.getByLabel("Sujet", { exact: true }).fill("Interface test");
-    await page.getByLabel("Message", { exact: true }).fill("Intercepted.");
-    await page.locator('input[name="consent"]').check();
+    await page.getByLabel(/^Message/).fill("Message intercepté par le test.");
+    await page.getByRole("checkbox").check();
   };
-  await fill();
-  await send.click();
-  await expect(verdict).toContainText("adresse email");
-  await expect(email).toBeFocused();
-  await expect(email).toHaveAttribute("aria-invalid", "true");
-  await send.click();
-  await expect(verdict).toContainText("dix minutes");
-  await send.click();
-  await expect(verdict).toContainText("tarde trop");
-  for (let i = 0; i < 2; i++) {
-    await fill();
-    await expect(verdict).toHaveText("");
+
+  test("points at each missing field, first one focused", async ({ page }) => {
+    let calls = 0;
+    await page.route("**/api/contact", (route) => {
+      calls++;
+      return route.abort();
+    });
+    await page.goto("/fr");
+    const send = page.getByRole("button", { name: "Envoyer" });
     await send.click();
-    await expect(verdict).toContainText("Merci");
-    await expect(send).toBeFocused();
-  }
-  expect(answers).toHaveLength(0);
+    await expect(page.locator(".fault")).toHaveCount(4);
+    const name = page.getByLabel("Nom", { exact: true });
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAccessibleDescription("Écrivez votre nom.");
+    await fill(page);
+    await expect(page.locator(".fault")).toHaveCount(0);
+    await page.getByLabel("Email", { exact: true }).fill("jeanne@domaine");
+    await send.click();
+    await expect(page.locator(".fault")).toContainText("nom@domaine.com");
+    expect(calls).toBe(0);
+  });
+
+  test("tells each outcome, keeps the text, takes a second message", async ({
+    page,
+  }) => {
+    const answers = [
+      { status: 429, json: { result: "error", reason: "rate_limited" } },
+      { status: 504, json: { result: "error", reason: "timeout" } },
+      { status: 500, json: { result: "error" } },
+      { status: 422, json: { result: "error", reason: "bad_email" } },
+      { status: 200, json: { result: "success" } },
+      { status: 200, json: { result: "success" } },
+    ];
+    let payload: Record<string, string> = {};
+    await page.route("**/api/contact", (route) => {
+      payload = route.request().postDataJSON();
+      return route.fulfill(answers.shift()!);
+    });
+    await page.goto("/fr");
+    const send = page.getByRole("button", { name: "Envoyer" });
+    const alert = page.locator(".verdict[role=alert]");
+    await fill(page);
+    for (const words of ["dix minutes", "tarde trop", "n’est pas parti"]) {
+      await send.click();
+      await expect(alert).toContainText(words);
+      await expect(page.getByLabel(/^Message/)).not.toHaveValue("");
+    }
+    await send.click();
+    await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
+    for (let i = 0; i < 2; i++) {
+      await fill(page);
+      await send.click();
+      await expect(page.locator(".verdict[role=status]")).toContainText(
+        "Merci",
+      );
+      await expect(send).toBeFocused();
+    }
+    expect(Object.keys(payload)).toEqual([
+      "name",
+      "email",
+      "message",
+      "hp_ref",
+    ]);
+    expect(payload.hp_ref).toBe("");
+  });
 });
 
-for (const width of [390, 1440]) {
-  for (const theme of ["dark", "light"]) {
-    test(`WCAG audit at ${width}px in ${theme} mode with reduced motion`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.addInitScript(
-        (theme) => localStorage.setItem("portfolio-theme", theme),
-        theme,
-      );
-      await page.goto("/");
-      await page.getByRole("button", { name: "Refuser", exact: true }).click();
-      await page.locator(".contact-form-details summary").click();
-
-      const audit = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+for (const [width, reducedMotion] of [
+  [375, "reduce"],
+  [768, "reduce"],
+  [1440, "no-preference"],
+] as const) {
+  test(`WCAG AA audit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion });
+    const audit = async () => {
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
-      expect(audit.violations).toEqual([]);
-
-      // La modale d'étude de cas, auditée de même.
-      await page.locator(".showcase-open").first().focus();
-      await page.keyboard.press("Enter");
-      await expect(page.locator(".modal-case")).toBeVisible();
-      const caseAudit = await new AxeBuilder({ page })
-        .include(".modal-case")
-        .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-        .analyze();
-      expect(caseAudit.violations).toEqual([]);
-      await page.keyboard.press("Escape");
-
-      // Mouvement réduit : aucun plan d'illustration n'est décalé.
       expect(
-        await page
-          .locator(".showcase-media .layer")
-          .evaluateAll((els) =>
-            els.every((el) => getComputedStyle(el).transform === "none"),
-          ),
-      ).toBe(true);
-      expect(
-        await page
-          .locator(".hero-line > span")
-          .first()
-          .evaluate((el) => getComputedStyle(el).animationName),
-      ).toBe("none");
-    });
-  }
+        violations.map(({ id, nodes }) => [id, nodes.map((n) => n.html)]),
+      ).toEqual([]);
+    };
+    await page.goto("/fr");
+    await page.waitForTimeout(900);
+    await audit();
+    // Formulaire avec toutes ses erreurs.
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    await page.waitForTimeout(700);
+    await audit();
+    await page.goto("about:blank");
+    await page.goto("/fr#levitation");
+    await expect(title(page)).toHaveText("Levitation");
+    await audit();
+    if (width < 1024) {
+      await page.goto("about:blank");
+      await page.goto("/fr");
+      await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+      await audit();
+    }
+    await page.goto("/rien");
+    await audit();
+  });
 }
