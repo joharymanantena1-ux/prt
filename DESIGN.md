@@ -68,9 +68,10 @@ on plain forest, never on a drawing or across two colours. On phones the cards a
 swiped and the next one shows. No lemon panel, no jump.
 
 Drawings are light screens in the theme's greens, with one lemon detail. No figure, no
-client data, and the word "Illustration" next to each. A card always shows its complete
-drawing, so it is never empty. The drawing plays once, when its card reaches the centre: it
-starts within 0.3 s, or not at all, and is complete 1.2 s after arrival.
+client data, and the word "Illustration" next to each. A card arrives with its drawing in
+place and nothing ever leaves it. When it reaches the centre, details move once, in 1.2 s at
+most: the lipstick lifts and the button is pressed (BeautyBay), the report is signed and its
+note arrives (Levitation), the shuttle follows the route (Konecta).
 
 A device that cannot keep up gets the light mode by itself: still drawings, still waves and
 the dot at rest on the current job.

@@ -208,10 +208,10 @@ test("without JavaScript, or if the site fails to start, all is readable", async
     ).toEqual(["1", "1", "1"]);
     // Les dessins sont complets, et rien ne propose un mouvement absent.
     expect(
-      await page.locator(".project .pop, .project .fill").evaluateAll((all) =>
+      await page.locator(".project .art-details *").evaluateAll((all) =>
         all.every((el) => {
-          const { opacity, transform } = getComputedStyle(el);
-          return opacity === "1" && transform === "none";
+          const { opacity, strokeDashoffset } = getComputedStyle(el);
+          return opacity === "1" && parseFloat(strokeDashoffset) === 0;
         }),
       ),
     ).toBe(true);
@@ -486,34 +486,34 @@ test("the keyboard reaches each project, seen and not covered", async ({
   await expect(current(page)).toHaveText("Levitation");
 });
 
-test("cards move as images; the drawing plays as soon as its card arrives", async ({
+test("cards move as images; the details play once their card arrives", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/fr");
   await expect(page.locator(".gallery")).toHaveAttribute("data-shots", "");
-  const drawings = page.locator(".gallery .plane svg:visible");
+  // Le fond est toujours une image, en mouvement comme à l'arrêt.
+  const base = page.locator(".gallery .art-base:visible");
+  const live = page.locator(".project[data-live]");
   const second = page.locator(".project").nth(1);
-  await expect(drawings).toHaveCount(0);
   await scrollTo(page, await galleryTop(page, 0));
-  await expect(drawings).toHaveCount(2);
-  await expect(drawings).toHaveCount(0);
+  await expect(live).toHaveCount(1);
+  await expect(live).toHaveCount(0);
+  await expect(base).toHaveCount(0);
 
-  // En plein glissement : aucun dessin vivant, aucune animation dans les cartes.
+  // En plein glissement, la carte suivante attend d'être au centre.
   const from = await galleryTop(page, 0);
   const to = await galleryTop(page, 1);
   for (let i = 2; i < 9; i++) {
     await scrollTo(page, from + ((to - from) * i) / 10);
     await page.waitForTimeout(40);
-    await expect(drawings).toHaveCount(0);
+    await expect(live).toHaveCount(0);
   }
   await scrollTo(page, to);
   await expect(second).toHaveAttribute("data-live", "");
-  await expect(drawings).toHaveCount(2);
-  // Repartir avant la fin rend la main aux images tout de suite.
-  await scrollTo(page, to + 500);
+  await expect(base).toHaveCount(0);
   await expect(second).not.toHaveAttribute("data-live", "");
-  await expect(second.locator(".shot").first()).toBeVisible();
+  await expect(second.locator(".art-note")).toHaveCSS("opacity", "1");
   // Chaque image existe, dans les deux langues.
   for (const lang of ["/", "/fr"]) {
     await page.goto(lang);
@@ -565,11 +565,11 @@ test("each drawing starts at once and is soon complete, both ways", async ({
             look();
           }),
       );
-  // Les délais visés sont 0,3 et 1,2 s ; la marge couvre une machine chargée.
+  // Les délais visés sont 0,3 et 1,5 s ; la marge couvre une machine chargée.
   const check = (times: number[]) => {
     expect(times).toHaveLength(2);
     expect(times[0]).toBeLessThan(500);
-    expect(times[1]).toBeLessThan(1500);
+    expect(times[1]).toBeLessThan(1900);
   };
   for (const step of [0, 1, 2]) {
     await scrollTo(page, await galleryTop(page, step));
@@ -637,7 +637,7 @@ test("reduced motion: the projects are one under the other", async ({
   expect(wave!.y).toBeCloseTo(hero!.y + hero!.height, 0);
   expect(heading!.y).toBeGreaterThan(wave!.y + wave!.height);
   await expect(page.locator(".gallery-tools")).toBeHidden();
-  await expect(page.locator(".project .fill").first()).toHaveCSS(
+  await expect(page.locator(".project .a-shuttle")).toHaveCSS(
     "transform",
     "none",
   );

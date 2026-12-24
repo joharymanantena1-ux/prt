@@ -171,48 +171,99 @@ test("a fast crossing and a return show complete drawings", async ({
   expect(await light(await card(page, 1).screenshot())).toBeGreaterThan(DRAWN);
 });
 
-test("a drawing that is not ready in 300 ms stays a still image", async ({
-  page,
-}) => {
+/* Tout ce que la carte montre pendant que ses détails s'animent, image par
+   image : le temps des animations est arrêté, puis avancé à la main. */
+test("only the details move, and nothing ever fades out", async ({ page }) => {
+  test.setTimeout(120000);
+  await page.addInitScript(() => {
+    // La page ne retire pas data-live : le test décide de la fin.
+    const later = window.setTimeout;
+    window.setTimeout = ((task: () => void, ms: number) =>
+      ms === 1250 ? 0 : later(task, ms)) as typeof setTimeout;
+  });
   await visit(page, "/fr");
   await expect(page.locator(".gallery")).toHaveAttribute("data-shots", "");
-  const second = page.locator(".project").nth(1);
-  // Le navigateur se bloque dès que le dessin est demandé.
-  await second.evaluate((el) => {
-    const states: string[] = ((window as { states?: string[] }).states = []);
-    new MutationObserver(() => {
-      states.push(el.hasAttribute("data-live") ? "live" : "still");
-      if (!el.hasAttribute("data-mount")) return;
-      const until = performance.now() + 400;
-      while (performance.now() < until);
-    }).observe(el, { attributeFilter: ["data-mount", "data-live"] });
-  });
-  await scrollTo(page, await galleryTop(page, 1));
-  await expect(second).toHaveAttribute("data-seen", "");
-  await expect(second).not.toHaveAttribute("data-mount", "");
-  await page.waitForTimeout(300);
-  const states = await page.evaluate(
-    () => (window as { states?: string[] }).states,
-  );
-  expect(states!.length).toBeGreaterThan(1);
-  expect(states).not.toContain("live");
-  await expect(second.locator(".shot").first()).toBeVisible();
+  /* Où chaque dessin a le droit de changer, dans son repère de 640×400. */
+  const zones = [
+    [
+      [500, 138, 548, 258],
+      [464, 330, 584, 364],
+    ],
+    [
+      [370, -4, 614, 70],
+      [516, 374, 570, 400],
+    ],
+    [[186, 104, 444, 376]],
+  ];
+  for (const step of PLACES) {
+    const project = page.locator(".project").nth(step);
+    await scrollTo(page, await galleryTop(page, step));
+    await expect(project).toHaveAttribute("data-live", "");
+    await settled(page, step);
+    // La carte finit de glisser et ses textes de venir.
+    await page.waitForTimeout(900);
+    const at = async (time: number | null) => {
+      await project.evaluate((el, ms) => {
+        if (ms === null) return el.removeAttribute("data-live");
+        for (const animation of el.getAnimations({ subtree: true })) {
+          if (!(animation instanceof CSSAnimation)) continue;
+          animation.pause();
+          animation.currentTime = ms;
+        }
+      }, time);
+      const { data, info } = await sharp(await card(page, step).screenshot())
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      return { data, ...info };
+    };
+    const end = await at(1200);
+    const scale = Math.min(end.width / 640, end.height / 400);
+    const left = (end.width - 640 * scale) / 2;
+    const top = end.height - 400 * scale;
+    const outside = (a: typeof end, b: typeof end) => {
+      let changed = 0;
+      for (let i = 0; i < a.data.length; i += a.channels) {
+        const pixel = i / a.channels;
+        const x = ((pixel % a.width) - left) / scale;
+        const y = (Math.floor(pixel / a.width) - top) / scale;
+        const allowed = zones[step].some(
+          ([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1,
+        );
+        if (allowed) continue;
+        for (let c = 0; c < 3; c++)
+          if (a.data[i + c] !== b.data[i + c]) {
+            changed++;
+            break;
+          }
+      }
+      return changed;
+    };
+    for (const time of [0, 150, 300, 450, 600, 750, 900, 1050])
+      expect(outside(await at(time), end), `${step}, ${time} ms`).toBe(0);
+    // Les détails, eux, bougent bien.
+    expect(Buffer.compare((await at(400)).data, end.data)).not.toBe(0);
+    // La dernière image de l'animation et le dessin au repos : identiques.
+    const rest = await at(null);
+    expect(Buffer.compare(rest.data, end.data), `${step}, repos`).toBe(0);
+  }
 });
 
-/* Le temps que voit la page : chaque image dure `gap` ms, quelle que soit la
-   charge de la machine qui teste. */
-const pace = (page: Page, gap: number) =>
-  page.addInitScript((ms) => {
+/* Le temps que voit la page : la durée de chaque image est choisie, quelle que
+   soit la charge de la machine qui teste. */
+const pace = (page: Page, gaps: number[]) =>
+  page.addInitScript((list) => {
     const real = window.requestAnimationFrame.bind(window);
     let last = -1;
     let time = 0;
+    let count = 0;
     window.requestAnimationFrame = (task) =>
       real((at) => {
-        if (at !== last) time += ms;
+        if (at !== last) time += list[count++ % list.length];
         last = at;
         task(time);
       });
-  }, gap);
+  }, gaps);
 /* Un défilement continu, quelques pixels par image. */
 const roll = (page: Page, count: number) =>
   page.evaluate(
@@ -230,7 +281,7 @@ const roll = (page: Page, count: number) =>
   );
 
 test("a slow device switches to the light mode by itself", async ({ page }) => {
-  await pace(page, 40);
+  await pace(page, [17, 34, 17, 51]);
   await visit(page, "/fr");
   const root = page.locator("html");
   await expect(root).not.toHaveAttribute("data-light", "");
@@ -242,7 +293,7 @@ test("a slow device switches to the light mode by itself", async ({ page }) => {
     await scrollTo(page, await galleryTop(page, step));
     await settled(page, step);
     await expect(page.locator(".project[data-live]")).toHaveCount(0);
-    await expect(page.locator(".project .plane svg:visible")).toHaveCount(0);
+    await expect(page.locator(".art-base:visible")).toHaveCount(0);
   }
   // Le point : posé sur la première ligne, celle qui est allumée.
   await page.evaluate(() =>
@@ -271,12 +322,34 @@ test("a slow device switches to the light mode by itself", async ({ page }) => {
   ).toBe(0);
 });
 
-test("a normal device keeps its animations", async ({ page }) => {
-  await pace(page, 17);
-  await visit(page, "/fr");
-  await roll(page, 200);
-  await expect(page.locator("html")).not.toHaveAttribute("data-light", "");
-});
+for (const [name, gaps, light] of [
+  ["60 images a second", [17, 16, 17], false],
+  ["a steady 30 images a second", [33, 34, 33], false],
+  [
+    "a switch from 60 to 30",
+    [...Array(60).fill(17), ...Array(60).fill(33)],
+    false,
+  ],
+  ["a few late images", [...Array(17).fill(17), 50], false],
+  ["jolts", [17, 33, 17, 67], true],
+  ["one image in three over 50 ms", [33, 33, 60], true],
+  ["a steady 15 images a second", [67], true],
+] as [string, number[], boolean][])
+  test(`${name}: ${light ? "light mode" : "animations kept"}`, async ({
+    page,
+  }) => {
+    await pace(page, gaps);
+    await visit(page, "/fr");
+    await roll(page, 200);
+    const root = page.locator("html");
+    if (light) return expect(root).toHaveAttribute("data-light", "");
+    await expect(root).not.toHaveAttribute("data-light", "");
+    await scrollTo(page, await galleryTop(page, 1));
+    await expect(page.locator(".project").nth(1)).toHaveAttribute(
+      "data-live",
+      "",
+    );
+  });
 
 test("the page keeps its layout when the app starts after four seconds", async ({
   page,

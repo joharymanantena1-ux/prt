@@ -90,20 +90,24 @@ the owner, and a test checks it.
   transition on `data-on` and `data-told`, so that none is ever cut when the page stops. The condition is written twice, in the
   hook and in `index.css`, and so is the height of the track (0.8 + 3 × 0.4 +
   2 × 0.65 screens): keep both identical. Below that size the list is swiped.
-  **Cards are images** (`public/images/projects/`, one per plane, the finished
-  drawing): the live SVG only plays on the centre card. It is laid over the image
-  (`data-mount`), which hides once the SVG has had three frames to paint (`data-live`)
-  and comes back at the end. Not ready in 300 ms: the image stays, nothing plays. Outside
-  `data-live` a drawing is always complete, and images are `decoding="sync"`: otherwise
-  the card is painted empty first. Changed a drawing? Run
+  **Cards are images** (`public/images/projects/`, one per plane): the background of a
+  drawing (`art-base`) never moves, so its image never leaves. The few details that move
+  (`details` in `ProjectArt.tsx`) are always drawn over it, and play once when the card
+  reaches the centre (`data-live`, 1.2 s at most): nothing is swapped, so nothing can
+  flicker. Before `data-seen`, only what is meant to arrive is missing: the note, the
+  signature, the shuttle's progress. Image and SVG are not smoothed alike, so the first
+  images replace the SVG off screen or during a scroll. They are `decoding="sync"`,
+  otherwise the card is painted empty first. Changed a background? Run
   `node scripts/generate-project-shots.mjs`. No layout read inside the frame loop:
   positions are measured on resize. Inside a drawing, animate `--shown`, never
   `transform` or `opacity` directly: Chrome would give every piece its own layer. The two planes share their card's layer: giving
   each its own made one frame in five late on machines without a GPU.
-- **Light mode** ([pace.ts](src/motion/pace.ts)): when a quarter of the last 90 frames of
-  scrolling took over 25 ms, `data-light` is set on `<html>` until the page is left:
-  still drawings, still waves, no moving dot. `tests/portfolio.spec.ts` blocks it, so that a
-  busy computer does not change the results; `tests/slow-device.spec.ts` tests it.
+- **Light mode** ([pace.ts](src/motion/pace.ts)): over the last 90 frames of scrolling,
+  when a quarter took over 50 ms or a third changed pace by more than 10 ms, `data-light`
+  is set on `<html>` until the page is left: still drawings, still waves, no moving dot. A
+  steady 30 frames per second (energy saver) keeps everything. `tests/portfolio.spec.ts`
+  blocks it, so that a busy computer does not change the results;
+  `tests/slow-device.spec.ts` tests it.
 - Scroll-linked parallax is native CSS inside `@supports`.
 - `html.js` guards every hidden starting state. The script in `index.html` removes it
   if the app has not started after 4 s, and `App.tsx` puts it back if it starts later, so **the CSS outside it must always be the finished
