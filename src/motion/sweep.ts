@@ -31,9 +31,9 @@ const move = (
     ),
   );
 /** Les blocs montent jusqu'à tout couvrir, puis sortent par le haut. */
-export const cover = (bands: HTMLElement[], half: number) =>
+const cover = (bands: HTMLElement[], half: number) =>
   move(bands, half, "translateY(101%)", "none", "cubic-bezier(.5,0,.75,0)");
-export const uncover = (bands: HTMLElement[], half: number) =>
+const uncover = (bands: HTMLElement[], half: number) =>
   move(bands, half, "none", "translateY(-101%)", "cubic-bezier(.25,1,.5,1)");
 
 let running = false;

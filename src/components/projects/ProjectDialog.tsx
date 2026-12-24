@@ -62,7 +62,7 @@ export default function ProjectDialog({
             <p className="detail-context">{project.context[lang]}</p>
           </div>
           <figure>
-            <div className="project-art" data-seen="">
+            <div className={`project-art is-${project.key}`}>
               <ProjectArt kind={project.key} lang={lang} />
             </div>
             <figcaption>{t.projects.illustration}</figcaption>

@@ -10,12 +10,25 @@ const quiet = async (page: Page) =>
   });
 const scrollTo = (page: Page, y: number) =>
   page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), y);
-const sceneTop = (page: Page, step: number) =>
+/* Où défiler pour qu'un projet soit posé au centre (motion/useGallery.ts). */
+const galleryTop = (page: Page, step: number) =>
   page.evaluate((index) => {
-    const track = document.querySelector<HTMLElement>(".track")!;
-    const top = track.getBoundingClientRect().top + scrollY;
-    return top + ((track.offsetHeight - innerHeight) * (index + 0.5)) / 3;
+    const gallery = document.querySelector<HTMLElement>(".gallery")!;
+    const top = gallery.getBoundingClientRect().top + scrollY;
+    return top + (index * 1.4 + 0.275) * innerHeight;
   }, step);
+const current = (page: Page) => page.locator(".project[data-on] h3");
+/* Écart entre le milieu de la carte et celui de l'écran. */
+const offCentre = (page: Page, index: number) =>
+  page
+    .locator(".project-card")
+    .nth(index)
+    .evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return Math.abs(
+        Math.round(box.left + box.width / 2 - document.body.clientWidth / 2),
+      );
+    });
 const dialog = (page: Page) => page.locator("dialog.detail");
 const title = (page: Page) => page.locator("#detail-title");
 
@@ -40,7 +53,11 @@ for (const width of [320, 360, 375, 430, 768, 834, 1024, 1366, 1440, 1920]) {
           const range = document.createRange();
           range.selectNodeContents(el);
           const box = range.getBoundingClientRect();
-          if (box.width && (box.right > innerWidth + 1 || box.left < -1))
+          // Dans la galerie, un nom se compare à sa propre carte.
+          const own = el.closest(".project")?.getBoundingClientRect();
+          const left = own?.left ?? 0;
+          const right = own?.right ?? innerWidth;
+          if (box.width && (box.right > right + 1 || box.left < left - 6))
             found.push(`${el.className || el.tagName}: ${el.textContent}`);
         }
         return found;
@@ -121,16 +138,16 @@ test("without JavaScript, or if the site fails to start, all is readable", async
         .locator(".project")
         .evaluateAll((all) => all.map((el) => getComputedStyle(el).opacity)),
     ).toEqual(["1", "1", "1"]);
-    // Aucun bloc citron ne reste posé sur un visuel.
+    // Les dessins sont complets, et rien ne propose un mouvement absent.
     expect(
-      await page.locator(".cover").evaluateAll((covers) =>
-        covers.every((el) => {
-          const box = el.getBoundingClientRect();
-          const parent = el.parentElement!.getBoundingClientRect();
-          return box.left >= parent.right - 1 || !box.width;
+      await page.locator(".project .pop, .project .fill").evaluateAll((all) =>
+        all.every((el) => {
+          const { opacity, transform } = getComputedStyle(el);
+          return opacity === "1" && transform === "none";
         }),
       ),
     ).toBe(true);
+    await expect(page.locator(".gallery-tools")).toBeHidden();
     await expect(page.locator(".contact-mail")).toBeVisible();
     await expect(page.locator(".contact-form")).toBeHidden();
   };
@@ -155,25 +172,87 @@ test("without JavaScript, or if the site fails to start, all is readable", async
   await context.close();
 });
 
-test("the pinned scene changes project with the scroll", async ({ page }) => {
+test("the gallery follows the scroll, both ways, one name at a time", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/fr");
-  for (const [step, name] of ["BeautyBay", "Levitation", "Konecta"].entries()) {
-    await scrollTo(page, await sceneTop(page, step));
-    await expect(page.locator(".project[data-on] h3")).toHaveText(name);
-    await expect(page.locator(".project[data-on]")).toHaveCount(1);
-    await expect(page.locator(".scene-count")).toHaveText(`${step + 1} / 3`);
-    expect(
-      await page
-        .locator(".scene")
-        .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
-    ).toBe(0);
+  const names = ["BeautyBay", "Levitation", "Konecta"];
+  for (const step of [0, 1, 2, 1, 0]) {
+    await scrollTo(page, await galleryTop(page, step));
+    await expect(current(page)).toHaveText(names[step]);
+    await expect(page.locator(".gallery-count")).toHaveText(`${step + 1} / 3`);
+    await expect.poll(() => offCentre(page, step)).toBe(0);
+    await expect(page.locator(".project").nth(step)).toHaveAttribute(
+      "data-seen",
+      "",
+    );
   }
-  // D'un bout à l'autre d'un coup : le dernier projet demandé gagne.
-  await scrollTo(page, await sceneTop(page, 0));
-  await scrollTo(page, await sceneTop(page, 2));
-  await scrollTo(page, await sceneTop(page, 1));
-  await expect(page.locator(".project[data-on] h3")).toHaveText("Levitation");
+  const card = await page.locator(".project-card").first().boundingBox();
+  expect(card!.width / 1440).toBeCloseTo(0.58, 2);
+
+  // Pendant un glissement : jamais deux noms, et aucun texte sur une carte.
+  const from = await galleryTop(page, 0);
+  const to = await galleryTop(page, 1);
+  let last = 1;
+  for (let i = 0; i <= 20; i++) {
+    await scrollTo(page, from + ((to - from) * i) / 20);
+    await page.waitForTimeout(60);
+    const seen = await page.evaluate(() => {
+      const shown = [...document.querySelectorAll(".project h3")].filter(
+        (el) => {
+          const box = el.getBoundingClientRect();
+          const text = el.firstElementChild!.getBoundingClientRect();
+          return text.top < box.bottom - 1 && text.bottom > box.top + 1;
+        },
+      );
+      return {
+        names: shown.length,
+        left: document.querySelector(".project-card")!.getBoundingClientRect()
+          .left,
+      };
+    });
+    expect(seen.names).toBeLessThan(2);
+    // Le mouvement est continu : aucune carte ne saute.
+    if (i) expect(Math.abs(seen.left - last)).toBeLessThan(260);
+    last = seen.left;
+  }
+});
+
+test("the gallery answers to arrows, buttons and dragging", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  await scrollTo(page, await galleryTop(page, 0));
+  const next = page.getByRole("button", { name: "Projet suivant" });
+  const previous = page.getByRole("button", { name: "Projet précédent" });
+  await expect(previous).toHaveAttribute("aria-disabled", "true");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(current(page)).toHaveText("Levitation");
+  await expect.poll(() => offCentre(page, 1)).toBe(0);
+  await expect(page.locator(".gallery-said")).toHaveText("Levitation");
+  await next.click();
+  await expect(current(page)).toHaveText("Konecta");
+  await expect(next).toHaveAttribute("aria-disabled", "true");
+  await expect.poll(() => offCentre(page, 2)).toBe(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect(current(page)).toHaveText("Levitation");
+  await expect.poll(() => offCentre(page, 1)).toBe(0);
+
+  // Glisser : un geste court passe au projet d'à côté, sans rien ouvrir.
+  await page.mouse.move(720, 400);
+  await page.mouse.down();
+  await page.mouse.move(960, 400, { steps: 6 });
+  await page.mouse.up();
+  await expect(current(page)).toHaveText("BeautyBay");
+  await expect.poll(() => offCentre(page, 0)).toBe(0);
+  await expect(dialog(page)).toBeHidden();
+  // Cliquer la voisine l'amène au centre.
+  await page.mouse.click(1380, 420);
+  await expect(current(page)).toHaveText("Levitation");
+  await expect(dialog(page)).toBeHidden();
 });
 
 test("the keyboard reaches each project, seen and not covered", async ({
@@ -183,6 +262,9 @@ test("the keyboard reaches each project, seen and not covered", async ({
   await page.goto("/");
   const links = page.locator(".project .text-link");
   await page.locator(".hero .button").focus();
+  // D'abord les deux boutons de la galerie.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   for (let step = 0; step < 3; step++) {
     await page.keyboard.press("Tab");
     await expect(links.nth(step)).toBeFocused();
@@ -199,38 +281,59 @@ test("the keyboard reaches each project, seen and not covered", async ({
     ).toBe("solid");
   }
   await page.keyboard.press("Shift+Tab");
-  await expect(page.locator(".project[data-on] h3")).toHaveText("Levitation");
+  await expect(current(page)).toHaveText("Levitation");
 });
 
-for (const setting of ["phone", "reduced motion"]) {
-  test(`no pinned scene: ${setting}`, async ({ page }) => {
-    if (setting === "phone")
-      await page.setViewportSize({ width: 375, height: 812 });
-    else {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await page.emulateMedia({ reducedMotion: "reduce" });
-    }
-    await page.goto("/");
-    expect(
-      await page
-        .locator(".project")
-        .evaluateAll((all) => all.map((el) => getComputedStyle(el).opacity)),
-    ).toEqual(["1", "1", "1"]);
-    await expect(page.locator(".scene")).toHaveCSS("position", "static");
-    const art = page.locator(".project-art").nth(1);
-    await art.scrollIntoViewIfNeeded();
-    await expect(art).toHaveAttribute("data-seen", "");
-  });
-}
+test("on a phone the cards are swiped, the next one shows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/fr");
+  const cards = page.locator(".project-card");
+  await cards.first().scrollIntoViewIfNeeded();
+  const [first, second] = [
+    await cards.first().boundingBox(),
+    await cards.nth(1).boundingBox(),
+  ];
+  expect(first!.x).toBe(20);
+  expect(second!.x).toBeLessThan(375 - 15);
+  await expect(cards.first()).toHaveCSS("transform", "none");
+  await page.locator(".gallery ol").evaluate((el) => el.scrollTo(700, 0));
+  await expect(page.locator(".gallery-count")).toHaveText("3 / 3");
+  await page.getByRole("button", { name: "Projet précédent" }).click();
+  await expect(page.locator(".gallery-count")).toHaveText("2 / 3");
+  await expect(page.locator(".project").nth(1)).toHaveAttribute(
+    "data-seen",
+    "",
+  );
+});
+
+test("reduced motion: the projects are one under the other", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const boxes = await page
+    .locator(".project")
+    .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON()));
+  expect(boxes[1].top).toBeGreaterThan(boxes[0].bottom);
+  expect(boxes[2].top).toBeGreaterThan(boxes[1].bottom);
+  await expect(page.locator(".gallery-tools")).toBeHidden();
+  await expect(page.locator(".project .fill").first()).toHaveCSS(
+    "transform",
+    "none",
+  );
+});
 
 test("a project opens with its address, browses and closes", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/fr");
-  await scrollTo(page, await sceneTop(page, 1));
+  await scrollTo(page, await galleryTop(page, 1));
   const link = page.getByRole("link", { name: "Voir le projet Levitation" });
-  await expect(page.locator(".project[data-on] h3")).toHaveText("Levitation");
+  await expect(current(page)).toHaveText("Levitation");
   const before = await page.evaluate(() => scrollY);
   await link.click();
   await expect(title(page)).toHaveText("Levitation");
@@ -238,12 +341,12 @@ test("a project opens with its address, browses and closes", async ({
   await expect(dialog(page)).toContainText("Développeur frontend");
   await expect(dialog(page)).toContainText("Illustration, pas une capture");
 
-  await page.getByRole("button", { name: "Suivant" }).click();
+  await dialog(page).getByRole("button", { name: "Suivant" }).click();
   await expect(title(page)).toHaveText("Konecta");
   await expect(page).toHaveURL(/#konecta$/);
-  await page.getByRole("button", { name: "Suivant" }).click();
+  await dialog(page).getByRole("button", { name: "Suivant" }).click();
   await expect(title(page)).toHaveText("BeautyBay");
-  await page.getByRole("button", { name: "Précédent" }).click();
+  await dialog(page).getByRole("button", { name: "Précédent" }).click();
   await expect(title(page)).toHaveText("Konecta");
 
   await page.keyboard.press("Escape");
@@ -266,7 +369,7 @@ test("a project opens with its address, browses and closes", async ({
   await page.goto("about:blank");
   await page.goto("/fr#konecta");
   await expect(title(page)).toHaveText("Konecta");
-  await page.getByRole("button", { name: "Fermer" }).click();
+  await dialog(page).getByRole("button", { name: "Fermer" }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(page).toHaveURL(/#projets$/);
 });

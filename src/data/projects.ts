@@ -16,7 +16,7 @@ import theCoolRepublic from "@/assets/logos/the-cool-republic.png";
 /* Seulement du travail payé ou en entreprise, décrit sans chiffre ni résultat
    non vérifié. Les logos sont des masques (scripts/generate-logo-masks.mjs). */
 
-/** Les trois projets de la scène. `key` est aussi leur adresse : #levitation. */
+/** Les trois projets de la galerie. `key` est aussi leur adresse : #levitation. */
 export interface Project {
   key: "beautybay" | "levitation" | "konecta";
   name: string;
@@ -26,7 +26,7 @@ export interface Project {
   problem: Bi;
   contribution: Bi;
   outcome: Bi;
-  /** Les trois premières sont affichées dans la scène. */
+  /** Les trois premières sont affichées dans la galerie. */
   technologies: string[];
   mark?: string;
   url?: string;

@@ -33,28 +33,6 @@ export function useMagnetic(ref: RefObject<HTMLElement>) {
   }, [ref]);
 }
 
-/** Pose `data-seen` sur le bloc quand il arrive à l'écran, une seule fois. */
-export function useSeen(ref: RefObject<HTMLElement>) {
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (!("IntersectionObserver" in window) || reducedMotion()) {
-      el.dataset.seen = "";
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        el.dataset.seen = "";
-        observer.disconnect();
-      },
-      { rootMargin: "0px 0px -12% 0px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [ref]);
-}
-
 export type Zone = "hero" | "page" | "contact";
 
 /** Où en est la lecture. Posé sur <html> : la barre et le bandeau cookies

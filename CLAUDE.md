@@ -45,7 +45,7 @@ the owner, and a test checks it.
 
 - [src/i18n/fr.ts](src/i18n/fr.ts) and [en.ts](src/i18n/en.ts): interface text. `en.ts`
   must have the same shape, TypeScript checks it.
-- [src/data/projects.ts](src/data/projects.ts): the three projects of the scene and the
+- [src/data/projects.ts](src/data/projects.ts): the three projects of the gallery and the
   twelve others.
 - [src/data/technologies.ts](src/data/technologies.ts): the sixteen logos and their
   size. Files are the brands' originals, never redrawn or recolored: sources in
@@ -67,13 +67,15 @@ the owner, and a test checks it.
 - **Opening screen**: markup, CSS and script are in [index.html](index.html), so it is
   there at first paint. 1.5 s at most, once per session, skippable, never on a direct
   `#link`.
-- **Pinned scene** ([ProjectScene.tsx](src/components/projects/ProjectScene.tsx)): from
-  1024×600 px and with motion allowed. The condition is written twice, in the
-  component and in `index.css`: keep both identical.
+- **Project gallery** ([useGallery.ts](src/motion/useGallery.ts)): from 1024×600 px and
+  with motion allowed, the page scroll slides the cards along the ribbon. Arrows,
+  buttons and dragging only move the scroll. The condition is written twice, in the
+  hook and in `index.css`, and so is the height of the track (3 × 0.55 + 2 × 0.85
+  screens): keep both identical. Below that size the list is swiped.
 - Scroll-linked parallax is native CSS inside `@supports`.
 - `html.js` guards every hidden starting state. The script in `index.html` removes it
   if the app does not start, so **the CSS outside it must always be the finished
-  state**. Reduced motion removes sweeps, the opening screen and the pinned scene.
+  state**. Reduced motion removes sweeps, the opening screen and the gallery.
 
 ## Project addresses
 

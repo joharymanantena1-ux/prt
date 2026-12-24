@@ -551,287 +551,441 @@ dialog::backdrop {
   }
 }
 
-/* ── Projets ───────────────────────────────────────────────────────────────── */
+/* ── Projets ───────────────────────────────────────────────────────────────────
+   État final : trois projets l'un sous l'autre. Sur grand écran, une galerie
+   posée sur un ruban, menée par le défilement ; sur petit écran, des cartes à
+   faire glisser au doigt (src/motion/useGallery.ts). */
 .projects {
   padding-top: var(--space);
 }
-/* Le bloc citron posé sur un visuel. Au repos il est déjà sorti : sans
-   animation, le visuel est simplement là. */
-.cover {
-  position: absolute;
-  inset: 0;
-  background: var(--accent);
-  transform: translateX(101%);
-}
-.scene-head {
+.gallery-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 40px;
+  min-height: 44px;
+  margin-bottom: 32px;
 }
-.scene-head h2,
+.gallery-head h2,
 .others h3,
 .about h2,
 .skills h2 {
   font-size: clamp(1.75rem, 2.6vw, 2.5rem);
 }
-.scene-count {
+.gallery-ribbon,
+.gallery-tools {
   display: none;
+}
+.gallery-ribbon {
+  overflow: visible;
+}
+.gallery-ribbon path {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 110;
+}
+.gallery-tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rule);
+  transition:
+    background-color 0.25s var(--ease),
+    color 0.25s var(--ease),
+    opacity 0.25s var(--ease);
+}
+.gallery-tools button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+.gallery-tools button:active {
+  scale: 0.94;
+}
+@media (hover: hover) {
+  .gallery-tools button:not([aria-disabled="true"]):hover {
+    background: var(--text);
+    color: var(--bg);
+  }
+}
+.gallery-mark {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gallery-curve {
+  width: 72px;
+}
+.gallery-curve path {
+  fill: none;
+  stroke: var(--rule);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+.gallery-curve .is-done {
+  stroke: var(--accent);
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 0.6667;
+}
+.gallery-count {
+  min-width: 2.4em;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.scene ol {
+.gallery ol {
   display: grid;
   gap: 88px;
 }
-.project {
-  display: flex;
-  flex-direction: column;
+.project-card,
+.project-art {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--tone);
+}
+.is-beautybay {
+  --tone: var(--surface);
+}
+.is-levitation {
+  --tone: #1d4438;
+}
+.is-konecta {
+  --tone: var(--leaf);
+}
+.project-dim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+}
+.plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.project-text {
+  position: relative;
+  padding-top: 40px;
 }
 .project h3 {
   margin-left: -0.05em;
-  /* « BeautyBay », le plus long, mesure 5,7 fois le corps. */
-  font-size: calc((100cqw - 2 * var(--margin)) / 5.75);
+  font-size: clamp(2.75rem, 13cqw, 5.5rem);
   letter-spacing: -0.045em;
-  line-height: 1.05;
+  line-height: 1.1;
 }
-.project-art {
-  position: relative;
-  overflow: hidden;
-  background: var(--surface);
+.project h3 > span {
+  display: block;
 }
-.project .project-art {
-  order: -1;
-  margin-inline: calc(-1 * var(--margin));
-  aspect-ratio: 5 / 4;
-}
-.project-art svg {
+.project-note {
   position: absolute;
-  inset: 6%;
-  width: 88%;
-  height: 88%;
+  top: 10px;
+  right: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
-.project-text {
-  max-width: 34em;
-  margin-top: 16px;
-}
-.project-text > p:first-child {
-  font-size: 1.25rem;
-  line-height: 1.4;
+.project-line {
+  max-width: 30em;
+  margin-top: 8px;
+  font-size: 1.125rem;
+  line-height: 1.45;
 }
 .project-tech {
-  margin-top: 12px;
+  margin-top: 8px;
   color: var(--muted);
 }
-.project-text .text-link {
-  margin-top: 12px;
-}
-.scene-sweep,
-.sweep {
-  display: none;
-}
-@media (min-width: 768px) {
-  .project .project-art {
-    aspect-ratio: 16 / 9;
+@media screen and (prefers-reduced-motion: no-preference) {
+  .js {
+    & .gallery-tools {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    & .project-card {
+      cursor: pointer;
+    }
   }
 }
-/* Fenêtre large sans scène épinglée (trop basse, ou mouvement réduit). */
-@media (min-width: 1024px) {
-  .project {
-    display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    column-gap: var(--gutter);
+/* Au doigt : la carte suivante dépasse un peu. */
+@media screen and (max-width: 1023px) and (prefers-reduced-motion: no-preference),
+  screen and (max-height: 599px) and (prefers-reduced-motion: no-preference) {
+  .js {
+    & .gallery ol {
+      display: flex;
+      gap: 14px;
+      margin-inline: calc(-1 * var(--margin));
+      padding-inline: var(--margin);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-padding-inline: var(--margin);
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+    }
+    & .gallery ol::-webkit-scrollbar {
+      display: none;
+    }
+    & .project {
+      flex: 0 0 min(100cqw - 2 * var(--margin) - 24px, 600px);
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
   }
-  .project h3 {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    font-size: min(15.6cqw, 12.5rem);
+}
+@media (max-width: 639px) {
+  .js .gallery-tools,
+  .gallery-mark {
+    gap: 8px;
   }
-  .project-text {
-    grid-column: 1 / span 4;
-    grid-row: 1;
-    margin-top: 0;
-    padding-right: 24px;
+  .gallery-curve {
+    width: clamp(28px, 13vw - 6px, 72px);
   }
-  .project .project-art {
-    grid-column: 5 / -1;
-    grid-row: 1;
-    margin-left: 0;
+  .gallery-count {
+    min-width: 0;
+  }
+  .project-card {
+    aspect-ratio: 1;
+  }
+  /* Le téléphone et le bord droit de l'écran, en plus grand. */
+  .project-card .plane {
+    inset: auto -4% 0 auto;
+    width: 150%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+  }
+  /* Le texte de la bulle serait illisible : elle disparaît. */
+  .project-art .art-note {
+    display: none;
   }
 }
 @media screen and (min-width: 1024px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
   html.js {
     & .projects {
-      --name: min(15.6cqw, 25svh);
-      --plate-left: calc(
-        4 *
-          (
-            (100cqw - 2 * var(--margin) - 11 * var(--gutter)) / 12 +
-              var(--gutter)
-          )
-      );
-      --plate-bottom: calc(3svh + var(--name) * 0.62);
       padding-top: 0;
     }
-    & .track {
-      height: 400vh;
-      height: 400svh;
+    /* Trois arrêts de 0,55 écran et deux glissements de 0,85. */
+    & .gallery {
+      --wide: 58cqw;
+      --high: min(58cqw / 1.55, 100svh - var(--bar) - 278px);
+      --top: calc(var(--bar) + 78px);
+      height: 435vh;
+      height: calc(100svh + 335vh);
+      margin-inline: calc(-1 * var(--margin));
     }
-    & .scene {
+    & .gallery-stage {
       position: sticky;
       top: 0;
       height: 100vh;
       height: 100svh;
-      margin-inline: calc(-1 * var(--margin));
-      padding-inline: var(--margin);
       overflow: hidden;
     }
-    & .scene-head {
+    & .gallery-head {
       position: absolute;
-      top: calc(var(--bar) + 24px);
+      top: calc(var(--bar) + 20px);
+      right: var(--margin);
       left: var(--margin);
-      width: calc(var(--plate-left) - 40px);
       margin: 0;
     }
-    & .scene-count {
-      display: block;
-    }
-    & .scene ol {
-      display: block;
-    }
-    & .project {
+    & .gallery-ribbon {
       position: absolute;
-      inset: 0 var(--margin);
+      /* Son bord bas suit celui des cartes : aucun texte à cheval dessus. */
+      top: calc(var(--top) + var(--high) - 5.6cqw);
+      left: 0;
       display: block;
-      opacity: 0;
+      width: 100%;
+    }
+    & .gallery ol {
+      display: block;
+    }
+    & .project-card {
+      position: absolute;
+      top: var(--top);
+      left: calc(50% - var(--wide) / 2);
+      width: var(--wide);
+      height: var(--high);
+      aspect-ratio: auto;
+      /* Pas de découpe : le dessin n'atteint pas les coins, et une découpe
+         arrondie coûte cher à chaque image. */
+      overflow: visible;
+      /* Un liseré forêt détache la carte du ruban. */
+      outline: 10px solid var(--bg);
+      will-change: transform;
+      cursor: grab;
+      touch-action: pan-y;
+      user-select: none;
+    }
+    & .gallery[data-drag] .project-card {
+      cursor: grabbing;
+    }
+    & .project:not(:first-child) .project-card {
+      transform: translate(56cqw, 3.75cqw) rotate(6deg) scale(0.78);
+    }
+    & .project:last-child .project-card {
+      transform: translateX(112cqw) scale(0.78);
+    }
+    & .plane,
+    & .project-dim {
+      will-change: transform;
+    }
+    & .project-dim {
+      will-change: opacity;
+    }
+    & .project-text {
+      --row: max(var(--wide), 800px);
+      position: absolute;
+      top: calc(var(--top) + var(--high));
+      left: calc(50% - var(--row) / 2);
+      width: var(--row);
+      padding-top: 42px;
       pointer-events: none;
     }
-    & .project[data-on] {
-      opacity: 1;
+    & .project[data-on] .project-text {
       pointer-events: auto;
     }
     & .project h3 {
-      position: absolute;
-      bottom: 3svh;
-      left: 0;
-      z-index: 2;
-      font-size: var(--name);
+      width: 58%;
+      padding-block: 0.1em;
+      margin-block: -0.1em;
+      overflow: clip;
+      overflow-clip-margin: 0;
+      font-size: min(5.9cqw, 7rem);
       line-height: 1;
-      white-space: nowrap;
-      pointer-events: none;
     }
-    & .project-text {
-      position: absolute;
-      top: calc(var(--bar) + 24px + 9svh);
-      left: 0;
-      width: calc(var(--plate-left) - 40px);
-      padding: 0;
+    & .project:not(:first-child) h3 span {
+      transform: translateY(135%);
     }
-    & .project .project-art,
-    & .scene-sweep {
+    & .project:not(:first-child) .project-rest {
+      opacity: 0;
+    }
+    & .project-line {
       position: absolute;
-      top: var(--bar);
-      right: 0;
-      bottom: var(--plate-bottom);
-      left: calc(var(--margin) + var(--plate-left));
+      top: 42px;
+      left: 60%;
       margin: 0;
-      aspect-ratio: auto;
-      overflow: hidden;
+      font-size: 1.0625rem;
     }
-    & .project .project-art {
-      right: calc(-1 * var(--margin));
-      left: var(--plate-left);
+    & .project-rest .text-link {
+      position: absolute;
+      top: 120px;
+      left: 60%;
     }
-    & .scene .cover {
-      display: none;
+    & .project-note {
+      top: 18px;
     }
-    & .scene .project .project-art[class] svg {
-      opacity: 1;
-      animation: none;
-    }
-    & .scene-sweep {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      pointer-events: none;
-    }
-    & .scene-sweep i {
-      margin-right: -1px;
-      background: var(--accent);
-      transform: translateY(101%);
+    & .project-tech {
+      margin-top: 14px;
     }
   }
 }
 
-/* Illustrations : cinq valeurs de la palette, sans dégradé. */
+/* Illustrations : les verts du thème sur un écran clair, sans dégradé. */
+.a-paper {
+  fill: var(--text);
+}
+.a-tint {
+  fill: color-mix(in srgb, var(--muted) 38%, var(--text));
+}
+.a-soft {
+  fill: color-mix(in srgb, var(--leaf) 45%, var(--muted));
+}
+.a-leaf {
+  fill: var(--leaf);
+}
+.a-mid {
+  fill: var(--surface);
+}
 .a-bg {
   fill: var(--bg);
 }
-.a-0 {
-  fill: color-mix(in srgb, var(--muted) 14%, var(--bg));
-}
-.a-1 {
-  fill: color-mix(in srgb, var(--muted) 34%, var(--bg));
-}
-.a-2 {
-  fill: color-mix(in srgb, var(--muted) 70%, var(--bg));
-}
-.a-3 {
-  fill: var(--text);
+.a-case {
+  fill: color-mix(in srgb, var(--leaf) 70%, var(--muted));
 }
 .a-hi {
   fill: var(--accent);
 }
-.a-line,
-.a-street {
-  stroke: color-mix(in srgb, var(--muted) 40%, var(--bg));
+.a-block {
+  fill: color-mix(in srgb, var(--muted) 72%, var(--text));
 }
-.a-street {
-  stroke-width: 5;
-  opacity: 0.35;
+.a-park {
+  fill: color-mix(in srgb, var(--leaf) 45%, var(--muted));
 }
-.a-frame {
-  stroke: var(--muted);
-  stroke-width: 1.5;
-}
-.a-edge {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-}
-.a-tick {
-  fill: none;
-  stroke: var(--bg);
-  stroke-width: 3;
-}
+.a-ink,
+.a-plus,
+.a-hair,
+.a-ring,
+.a-tick,
+.a-sign,
+.a-river,
+.a-street,
 .a-route {
   fill: none;
+  stroke: var(--bg);
+  stroke-width: 1.6;
+}
+.a-ink.is-light,
+.a-ring,
+.a-sign {
   stroke: var(--text);
-  stroke-width: 5;
+}
+.a-hair {
+  stroke: color-mix(in srgb, var(--muted) 60%, var(--text));
+  stroke-width: 1;
+}
+.a-hair.is-dark {
+  stroke: var(--leaf);
+}
+.a-tick {
+  stroke-width: 3;
+}
+.a-river {
+  stroke: color-mix(in srgb, var(--leaf) 25%, var(--muted));
+  stroke-width: 16;
+}
+.a-street {
+  stroke: var(--text);
+  stroke-width: 9;
+}
+.a-street.is-dark {
+  stroke: var(--surface);
+  stroke-width: 6;
+}
+.a-route {
+  stroke-width: 6;
   stroke-dasharray: 1;
+  stroke-linejoin: round;
 }
 .a-route.is-still {
+  stroke: var(--text);
   stroke-width: 3;
   stroke-dasharray: none;
 }
 .a-stop {
-  fill: var(--bg);
-  stroke: var(--text);
+  fill: var(--text);
+  stroke: var(--bg);
   stroke-width: 4;
 }
-.a-text {
+.a-stop.is-small {
+  stroke-width: 2;
+}
+.a-word {
+  fill: var(--bg);
+  font-family: var(--body);
+  font-weight: 600;
+}
+.a-word.is-title {
+  font-family: var(--display);
+  font-weight: 700;
+}
+.a-word.is-light {
   fill: var(--text);
-  font: 600 14px var(--body);
 }
-.a-text.is-quiet {
+.a-word.is-quiet {
   fill: var(--muted);
-  font-weight: 400;
-  font-size: 12px;
+  font-weight: 500;
 }
-/* Sur téléphone, le texte de la bulle serait illisible : elle disparaît. */
-@media (max-width: 639px) {
-  .art-note {
-    display: none;
-  }
+.a-word.is-soft {
+  fill: var(--leaf);
+  font-weight: 500;
 }
 
 /* ── Autres projets ────────────────────────────────────────────────────────── */
@@ -1543,15 +1697,35 @@ dialog::backdrop {
       trace 0.72s cubic-bezier(0.6, 0, 0.3, 1) backwards,
       vanish 0.24s 0.66s both;
   }
-  /* Avant son tour, la plaque est vide : le citron ne fait que passer. */
-  .js .project-art:not([data-seen]) svg {
+  /* Le dessin s'anime une fois, quand sa carte arrive au centre. */
+  .js .project .pop,
+  .js .project .fill {
+    transform-box: fill-box;
+  }
+  .js .project .fill {
+    transform-origin: 0 50%;
+  }
+  .js .project:not([data-seen]) .pop,
+  .js .project:not([data-seen]) .a-shuttle {
     opacity: 0;
   }
-  .js .scene .project-art[data-seen] .cover {
-    animation: pass 0.6s linear;
+  .js .project:not([data-seen]) .fill {
+    transform: scaleX(0);
   }
-  .js .project .project-art[data-seen] svg {
-    animation: appear 0.6s step-end;
+  .js .project:not([data-seen]) .a-route:not(.is-still) {
+    stroke-dashoffset: 1;
+  }
+  .js .project[data-seen] .pop {
+    animation: settle 0.6s var(--d) var(--ease) backwards;
+  }
+  .js .project[data-seen] .fill {
+    animation: fill 0.7s var(--d) var(--ease) backwards;
+  }
+  .js .project[data-seen] .a-route:not(.is-still) {
+    animation: draw 1.6s 0.2s linear backwards;
+  }
+  .js .project[data-seen] .a-shuttle {
+    animation: ride 1.32s 0.2s linear backwards;
   }
   /* Logos : deux rangées en sens opposés, une seule sur téléphone. La liste est
      répétée, et avance d'exactement une liste : la boucle est sans saut. */
@@ -1606,9 +1780,6 @@ dialog::backdrop {
   .js .waves[data-offscreen] .wave,
   .js[data-still] .wave {
     animation-play-state: paused;
-  }
-  .js .project-art[data-seen] .a-route:not(.is-still) {
-    animation: draw 1.2s 0.5s var(--ease) backwards;
   }
   @supports (animation-timeline: view()) {
     /* Le citron monte au rythme du scroll, depuis un simple liseré. */
@@ -1712,22 +1883,33 @@ dialog::backdrop {
     transform: none;
   }
 }
-@keyframes pass {
-  from {
-    transform: translateX(-101%);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
-  }
-  50% {
-    transform: none;
-    animation-timing-function: cubic-bezier(0.25, 1, 0.5, 1);
-  }
-}
-@keyframes appear {
+@keyframes settle {
   from {
     opacity: 0;
+    transform: translateY(26px);
   }
-  50% {
-    opacity: 1;
+}
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* Les tronçons du trajet, à la vitesse où il se trace. */
+@keyframes ride {
+  from {
+    transform: translate(-170px, 200px);
+  }
+  18.4% {
+    transform: translate(-170px, 132px);
+  }
+  41.6% {
+    transform: translate(-84px, 132px);
+  }
+  64.3% {
+    transform: translate(-84px, 48px);
+  }
+  87% {
+    transform: translate(0, 48px);
   }
 }
 @keyframes draw {

@@ -3,7 +3,7 @@ import { useT } from "@/i18n";
 import { projects, type Project } from "@/data/projects";
 import OtherProjects from "@/components/projects/OtherProjects";
 import ProjectDialog from "@/components/projects/ProjectDialog";
-import ProjectScene from "@/components/projects/ProjectScene";
+import ProjectGallery from "@/components/projects/ProjectGallery";
 import { sweep } from "@/motion/sweep";
 
 const fromHash = () =>
@@ -53,7 +53,7 @@ export default function ProjectsSection() {
 
   return (
     <section id="projets" className="projects" aria-labelledby="projects-title">
-      <ProjectScene onOpen={show} title={t.projects.title} />
+      <ProjectGallery onOpen={show} title={t.projects.title} />
       <OtherProjects />
       <ProjectDialog project={open} onShow={show} onClosed={closed} />
     </section>

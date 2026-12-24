@@ -50,10 +50,23 @@ colour of the next section. 160 px high, 80 px on phones. The paths never change
 transforms move. Scrolling swells them by 30% at most. No line may show between a wave
 and the section it opens.
 
+## Projects
+
+A gallery on the ribbon. The centre card is straight and 58% wide; its neighbours sit
+on the same curve, at 0.78, tilted by 6° and darkened. One formula,
+[ribbon.ts](src/components/projects/ribbon.ts), draws the ribbon and places the cards.
+Card grounds, in order: `#163a2f`, `#1d4438`, `#2c5a48`. Text is always under the card,
+on plain forest, never on a drawing or across two colours. On phones the cards are
+swiped and the next one shows. No lemon panel, no jump.
+
+Drawings are light screens in the theme's greens, with one lemon detail. No figure, no
+client data, and the word "Illustration" next to each. Each one plays once, when its
+card reaches the centre.
+
 ## Motion
 
-One signature, the sweep: 0.6 s at most, 0.4 s inside the project scene. Everything
-else is quiet: lines of the name rising, a 4% drift on the photo, a contact button that
+The gallery is moved by the scroll and can be played backwards. The sweep, 0.6 s at
+most, is for the language, contact and opening a project. Everything else is quiet: lines of the name rising, a 4% drift on the photo, a contact button that
 follows the mouse by 8 px. Only `transform`, `opacity` and `clip-path` move. The page
 is still at rest except for the skills band, which stops on hover, focus and with its
 button.
