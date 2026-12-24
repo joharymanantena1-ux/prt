@@ -1591,6 +1591,165 @@ test.describe("cookies", () => {
       await page.evaluate(() => localStorage.getItem("cookie-consent")),
     ).toBe("denied");
   });
+
+  for (const [width, height] of [
+    [375, 812],
+    [768, 1024],
+    [1024, 768],
+    [1440, 900],
+  ])
+    test(`the choice covers nothing and moves nothing at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const places = () =>
+        page.evaluate(() => {
+          const right = (el: Element) => el.getBoundingClientRect().right;
+          return [
+            document.documentElement.scrollHeight,
+            ...[...document.querySelectorAll(".bar a, .bar-tools > *")].map(
+              right,
+            ),
+          ];
+        });
+      for (const path of ["/fr", "/"]) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
+        const { seen, covered } = await page.evaluate(async () => {
+          const covered = new Set<string>();
+          let seen = 0;
+          const end = document.documentElement.scrollHeight;
+          for (let y = 0; y < end; y += innerHeight / 4) {
+            window.scrollTo({ top: y, behavior: "instant" });
+            // La barre change de zone à l'image suivante.
+            for (let i = 0; i < 3; i++)
+              await new Promise((done) => requestAnimationFrame(done));
+            const choice = document.querySelector(".cookies")!;
+            const box = choice.getBoundingClientRect();
+            const bar = document.querySelector(".bar")!;
+            if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
+            seen++;
+            /* Dans la barre, ce qui passe dessous est déjà caché par elle :
+               seul son contenu compte, si le choix ne la dépasse pas. */
+            const inBar = bar.contains(choice);
+            if (inBar && box.bottom > bar.getBoundingClientRect().bottom)
+              covered.add("sort de la barre");
+            const walker = document.createTreeWalker(
+              inBar ? bar : document.querySelector("#root")!,
+              NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+            );
+            while (walker.nextNode()) {
+              const node = walker.currentNode;
+              const el = node instanceof Element ? node : node.parentElement!;
+              const counts =
+                node instanceof Element
+                  ? el.matches("a, button, img")
+                  : node.textContent!.trim();
+              if (
+                !counts ||
+                choice.contains(el) ||
+                el.closest(".sr-only, .skip-link, dialog") ||
+                (!inBar && bar.contains(el))
+              )
+                continue;
+              const range = document.createRange();
+              range.selectNode(node);
+              for (const rect of range.getClientRects())
+                if (
+                  rect.width &&
+                  rect.left < box.right &&
+                  rect.right > box.left &&
+                  rect.top < box.bottom &&
+                  rect.bottom > box.top
+                )
+                  covered.add(node.textContent || el.className);
+            }
+          }
+          return { seen, covered: [...covered] };
+        });
+        expect(seen, path).toBeGreaterThan(1);
+        expect(covered, path).toEqual([]);
+
+        // Refuser se voit autant qu'accepter.
+        const looks = await page.locator(".cookies button").evaluateAll((all) =>
+          all.map((el) => {
+            const { color, backgroundColor, borderColor, font, padding } =
+              getComputedStyle(el);
+            return [
+              color,
+              backgroundColor,
+              borderColor,
+              font,
+              padding,
+              el.clientHeight,
+            ];
+          }),
+        );
+        expect(looks).toHaveLength(2);
+        expect(looks[0]).toEqual(looks[1]);
+
+        // Répondre ne déplace ni la page ni la barre.
+        await page.locator("#apropos").scrollIntoViewIfNeeded();
+        const before = await places();
+        await page.locator(".cookies button").first().click();
+        await expect(page.locator(".cookies")).toHaveCount(0);
+        expect(await places()).toEqual(before);
+        await page.evaluate(() =>
+          localStorage.setItem("cookie-consent", "ask"),
+        );
+      }
+    });
+
+  for (const [width, height, before, after] of [
+    [375, 812, "Tout afficher", "Cookies"],
+    [1024, 768, "Compétences", "English"],
+  ] as const)
+    test(`the choice is reached and answered by keyboard at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await page.locator("#apropos").scrollIntoViewIfNeeded();
+      await expect(page.locator(".cookies")).toBeVisible();
+      const refuse = page.getByRole("button", { name: "Refuser" });
+      const accept = page.getByRole("button", { name: "Accepter" });
+      await page.getByText(before, { exact: true }).first().focus();
+      for (const button of [refuse, accept]) {
+        await page.keyboard.press("Tab");
+        await expect(button).toBeFocused();
+        // Visible, avec son contour, et pas sous la barre.
+        await expect(button).toHaveCSS("outline-style", "solid");
+        expect(
+          await button.evaluate((el) => {
+            const { left, top, width, height } = el.getBoundingClientRect();
+            return el.contains(
+              document.elementFromPoint(left + width / 2, top + height / 2),
+            );
+          }),
+        ).toBe(true);
+      }
+      if (after === "English") {
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("link", { name: after })).toBeFocused();
+        await page.keyboard.press("Shift+Tab");
+      }
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".cookies")).toHaveCount(0);
+      // Rouvert dans le pied de page, entier à l'écran, puis le focus revient.
+      const open = page.getByRole("button", { name: "Cookies" });
+      await open.focus();
+      await page.keyboard.press("Enter");
+      await expect(refuse).toBeFocused();
+      await expect(page.locator(".footer .cookies")).toBeInViewport({
+        ratio: 1,
+      });
+      await page.keyboard.press("Enter");
+      await expect(open).toBeFocused();
+      expect(
+        await page.evaluate(() => localStorage.getItem("cookie-consent")),
+      ).toBe("denied");
+    });
 });
 
 test("no form is left: nothing to send, no server function", async ({

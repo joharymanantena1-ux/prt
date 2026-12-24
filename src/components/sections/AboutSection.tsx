@@ -8,6 +8,7 @@ export default function AboutSection() {
   usePath(path);
   return (
     <section id="apropos" className="about" aria-labelledby="about-title">
+      <div className="cookies-place" />
       <div className="grid">
         <h2 id="about-title" tabIndex={-1}>
           {t.about.title}

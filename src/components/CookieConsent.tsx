@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "@/i18n";
 import { OPEN_COOKIES } from "@/cookies";
 import { storage } from "@/storage";
@@ -35,10 +36,24 @@ function enableAnalytics() {
   document.head.appendChild(script);
 }
 
+/* La barre a une place libre à partir de cette largeur. */
+const ROOM = "(min-width: 768px)";
+const watchRoom = (tell: () => void) => {
+  const media = window.matchMedia(ROOM);
+  media.addEventListener("change", tell);
+  return () => media.removeEventListener("change", tell);
+};
+
+/** Le choix ne se pose jamais sur la page. Il prend une place vide : dans la
+ *  barre ou, sur téléphone, au-dessus de « À propos ». Rouvert par le visiteur,
+ *  il s'affiche dans le pied de page, à côté du bouton. */
 export default function CookieConsent() {
   const { t } = useT();
-  /* `asked` : ouvert par le visiteur, donc affiché où qu'il soit. Sinon le
-     bandeau attend la fin du hero et évite le contact (voir index.css). */
+  const room = useSyncExternalStore(
+    watchRoom,
+    () => window.matchMedia(ROOM).matches,
+    () => true,
+  );
   const [state, setState] = useState<"closed" | "first" | "asked">("closed");
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -57,13 +72,16 @@ export default function CookieConsent() {
     const wasGranted = storage.get(STORAGE_KEY) === "granted";
     storage.set(STORAGE_KEY, accept ? "granted" : "denied");
     setState("closed");
+    if (state === "asked")
+      document.querySelector<HTMLElement>(".footer button")?.focus();
     if (accept) enableAnalytics();
     // Retirer son accord arrête la mesure tout de suite.
     else if (wasGranted)
       window.gtag?.("consent", "update", { analytics_storage: "denied" });
   };
-  return (
-    <aside className="cookies" data-state={state} aria-label={t.cookies.label}>
+  const place = state === "asked" ? ".footer" : room ? ".bar" : ".about";
+  return createPortal(
+    <aside className="cookies" aria-label={t.cookies.label}>
       <p>{t.cookies.text}</p>
       <button ref={first} type="button" onClick={() => decide(false)}>
         {t.cookies.refuse}
@@ -71,6 +89,7 @@ export default function CookieConsent() {
       <button type="button" onClick={() => decide(true)}>
         {t.cookies.accept}
       </button>
-    </aside>
+    </aside>,
+    document.querySelector(`${place} .cookies-place`)!,
   );
 }

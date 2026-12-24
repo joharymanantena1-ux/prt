@@ -11,6 +11,7 @@ export default function Footer() {
       <button type="button" onClick={openCookieSettings}>
         {t.cookies.settings}
       </button>
+      <div className="cookies-place" />
       <a href="#accueil">{t.footer.top}</a>
     </footer>
   );

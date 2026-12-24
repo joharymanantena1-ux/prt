@@ -93,6 +93,11 @@ focus, 0.5 s, then goes down. By touch it is only pressed. Only `transform`, `op
 is still at rest except for the skills band, which stops on hover, focus and with its
 button.
 
+## Cookies
+
+One line and two identical buttons, without a box, in a place that is empty anyway. It never
+covers a text or a button and never moves the page.
+
 ## Browsers
 
 On phones the hero darkens and the wave flattens with scroll-driven animations. Without

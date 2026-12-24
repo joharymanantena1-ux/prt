@@ -71,13 +71,6 @@ export function useZone() {
         at.contact = entry.isIntersecting || entry.boundingClientRect.top < 0;
         update();
       }),
-      // Le bandeau cookies se retire dès que le contact approche.
-      watch(contact, "0px", (entry) =>
-        root.toggleAttribute(
-          "data-near-contact",
-          entry.isIntersecting || entry.boundingClientRect.top < 0,
-        ),
-      ),
     ];
     return () => {
       observers.forEach((observer) => observer.disconnect());

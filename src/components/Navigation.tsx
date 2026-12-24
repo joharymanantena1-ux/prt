@@ -69,6 +69,7 @@ export default function Navigation() {
               </a>
             ))}
           </nav>
+          <div className="cookies-place" />
           <div className="bar-tools">
             <LanguageLink />
             <ContactLink className="bar-contact" />
