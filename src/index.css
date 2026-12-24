@@ -1729,6 +1729,10 @@ dialog::backdrop {
   max-width: 34em;
   margin-top: 20px;
 }
+.verdict a {
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
 .trap {
   position: absolute;
   left: -9999px;

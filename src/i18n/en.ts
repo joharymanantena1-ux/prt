@@ -108,12 +108,12 @@ export const en: Dict = {
       missing_fields: "Your name, email or message is missing.",
       too_long: "Your message is too long. Shorten it, then try again.",
       rate_limited:
-        "Too many messages in a short time. Try again in ten minutes or email me.",
+        "The form is getting too many messages right now. Your text stays here: try again in ten minutes or write to",
       timeout:
-        "This is taking too long, and I can’t tell whether your message arrived. Please email me instead.",
+        "This is taking too long, and I can’t tell whether your message arrived. Please write to",
       network:
-        "Your message wasn’t sent. Check your connection, then try again.",
-      generic: "Your message wasn’t sent. Try again or email me.",
+        "Your message wasn’t sent. Check your connection and try again, or write to",
+      generic: "Your message wasn’t sent. Try again or write to",
     },
   },
   cookies: {

@@ -29,6 +29,8 @@ type Verdict =
   | "generic"
   | "success";
 type State = "idle" | "loading" | Verdict;
+/* Ces verdicts proposent d'écrire à l'adresse, donnée en lien. */
+const WITH_EMAIL: State[] = ["rate_limited", "timeout", "network", "generic"];
 const REASONS = ["missing_fields", "too_long", "rate_limited", "timeout"];
 
 /* Même règle que le serveur : une adresse avec un domaine complet. */
@@ -223,7 +225,15 @@ function ContactForm() {
           {failed && (
             <>
               <CircleAlert size={18} aria-hidden="true" />
-              {t.contact.errors[state]}
+              <span>
+                {t.contact.errors[state]}
+                {WITH_EMAIL.includes(state) && (
+                  <>
+                    {" "}
+                    <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+                  </>
+                )}
+              </span>
             </>
           )}
         </div>

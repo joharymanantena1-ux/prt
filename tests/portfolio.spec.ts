@@ -1267,7 +1267,19 @@ test.describe("contact form", () => {
     for (const words of ["dix minutes", "tarde trop", "n’est pas parti"]) {
       await send.click();
       await expect(alert).toContainText(words);
-      await expect(page.getByLabel(/^Message/)).not.toHaveValue("");
+      // L'adresse est dans le message, et rien de ce qui est écrit ne se perd.
+      const mail = (await page.locator(".contact-mail").textContent())!;
+      await expect(alert.getByRole("link", { name: mail })).toHaveAttribute(
+        "href",
+        `mailto:${mail}`,
+      );
+      await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(
+        "Portfolio QA",
+      );
+      await expect(page.getByLabel(/^Message/)).toHaveValue(
+        "Message intercepté par le test.",
+      );
+      await expect(page.getByRole("checkbox")).toBeChecked();
     }
     await send.click();
     await expect(page.getByLabel("Email", { exact: true })).toBeFocused();

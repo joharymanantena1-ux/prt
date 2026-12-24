@@ -107,16 +107,16 @@ export const fr = {
       email: "Vérifiez l’adresse email, par exemple nom@domaine.com.",
       message: "Écrivez votre message.",
       consent: "Cochez cette case pour envoyer le message.",
+      /* Les quatre derniers finissent par l'adresse email, ajoutée en lien. */
       missing_fields: "Il manque votre nom, votre email ou votre message.",
       too_long: "Le message est trop long. Raccourcissez-le, puis réessayez.",
       rate_limited:
-        "Trop de messages envoyés en peu de temps. Réessayez dans dix minutes ou écrivez-moi par email.",
+        "Le formulaire reçoit trop de messages en ce moment. Votre texte reste ici : réessayez dans dix minutes ou écrivez-moi à",
       timeout:
-        "La réponse tarde trop, et je ne sais pas si le message est arrivé. Écrivez-moi plutôt par email.",
+        "La réponse tarde trop, et je ne sais pas si le message est arrivé. Écrivez-moi plutôt à",
       network:
-        "Le message n’est pas parti. Vérifiez votre connexion, puis réessayez.",
-      generic:
-        "Le message n’est pas parti. Réessayez ou écrivez-moi par email.",
+        "Le message n’est pas parti. Vérifiez votre connexion et réessayez, ou écrivez-moi à",
+      generic: "Le message n’est pas parti. Réessayez ou écrivez-moi à",
     },
   },
   cookies: {
