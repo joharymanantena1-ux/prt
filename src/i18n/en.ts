@@ -94,32 +94,6 @@ export const en: Dict = {
     line: "A team to join, a product to evolve or an idea to bring to life.",
     copy: "Copy address",
     copied: "Address copied",
-    form: "Contact form",
-    required: "All fields are required.",
-    name: "Name",
-    email: "Email",
-    message: "Message",
-    messageHint: "A role, a project, a question",
-    consent:
-      "I agree that my name, email and message are used only to reply to me. They are stored with Google.",
-    send: "Send",
-    sending: "Sending…",
-    success: "Thanks, your message has been sent. I’ll reply as soon as I can.",
-    errors: {
-      name: "Enter your name.",
-      email: "Check the email address, for example name@domain.com.",
-      message: "Enter your message.",
-      consent: "Tick this box to send the message.",
-      missing_fields: "Your name, email or message is missing.",
-      too_long: "Your message is too long. Shorten it, then try again.",
-      rate_limited:
-        "The form is getting too many messages right now. Your text stays here: try again in ten minutes or write to",
-      timeout:
-        "This is taking too long, and I can’t tell whether your message arrived. Please write to",
-      network:
-        "Your message wasn’t sent. Check your connection and try again, or write to",
-      generic: "Your message wasn’t sent. Try again or write to",
-    },
   },
   cookies: {
     label: "Cookie consent",

@@ -95,34 +95,6 @@ export const fr = {
     line: "Une équipe à rejoindre, un produit à faire évoluer ou une idée à concrétiser.",
     copy: "Copier l’adresse",
     copied: "Adresse copiée",
-    form: "Formulaire de contact",
-    required: "Tous les champs sont obligatoires.",
-    name: "Nom",
-    email: "Email",
-    message: "Message",
-    messageHint: "Un poste, un projet, une question",
-    consent:
-      "J’accepte que mon nom, mon email et mon message servent uniquement à me répondre. Ils sont enregistrés chez Google.",
-    send: "Envoyer",
-    sending: "Envoi en cours…",
-    success:
-      "Merci, votre message est envoyé. Je vous réponds dès que possible.",
-    errors: {
-      name: "Écrivez votre nom.",
-      email: "Vérifiez l’adresse email, par exemple nom@domaine.com.",
-      message: "Écrivez votre message.",
-      consent: "Cochez cette case pour envoyer le message.",
-      /* Les quatre derniers finissent par l'adresse email, ajoutée en lien. */
-      missing_fields: "Il manque votre nom, votre email ou votre message.",
-      too_long: "Le message est trop long. Raccourcissez-le, puis réessayez.",
-      rate_limited:
-        "Le formulaire reçoit trop de messages en ce moment. Votre texte reste ici : réessayez dans dix minutes ou écrivez-moi à",
-      timeout:
-        "La réponse tarde trop, et je ne sais pas si le message est arrivé. Écrivez-moi plutôt à",
-      network:
-        "Le message n’est pas parti. Vérifiez votre connexion et réessayez, ou écrivez-moi à",
-      generic: "Le message n’est pas parti. Réessayez ou écrivez-moi à",
-    },
   },
   cookies: {
     label: "Consentement aux cookies",

@@ -240,7 +240,6 @@ test("without JavaScript, or if the site fails to start, all is readable", async
     ).toBe(true);
     await expect(page.locator(".gallery-tools")).toBeHidden();
     await expect(page.locator(".contact-mail")).toBeVisible();
-    await expect(page.locator(".contact-form")).toBeHidden();
   };
   const off = await browser.newContext({
     javaScriptEnabled: false,
@@ -935,16 +934,14 @@ test("the CV button waits for the two files", async ({ page }) => {
   }
 });
 
-test("changing language keeps the place and the message being written", async ({
-  page,
-}) => {
+test("changing language keeps the place", async ({ page }) => {
   await page.goto("/fr");
-  await page.getByLabel(/^Message/).fill("Un début de message");
+  const mail = page.locator(".contact-mail");
+  await mail.scrollIntoViewIfNeeded();
   await page.locator(".language").click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator("#contact-title")).toHaveText("Let’s talk.");
-  await expect(page.getByLabel(/^Message/)).toHaveValue("Un début de message");
-  await expect(page.getByLabel(/^Message/)).toBeInViewport();
+  await expect(mail).toBeInViewport();
   await page.goBack();
   await expect(page.locator("#contact-title")).toHaveText("Parlons-en.");
 });
@@ -1398,90 +1395,26 @@ test.describe("cookies", () => {
   });
 });
 
-test.describe("contact form", () => {
-  const fill = async (page: Page) => {
-    await page.getByLabel("Nom", { exact: true }).fill("Portfolio QA");
-    await page.getByLabel("Email", { exact: true }).fill("test@example.com");
-    await page.getByLabel(/^Message/).fill("Message intercepté par le test.");
-    await page.getByRole("checkbox").check();
-  };
+test("no form is left: nothing to send, no server function", async ({
+  page,
+}) => {
+  for (const path of ["/", "/fr"]) {
+    const html = await (await page.request.get(path)).text();
+    expect(html).not.toMatch(
+      /<form|<input|<textarea|api\/contact|script\.google/i,
+    );
+    expect(html).not.toMatch(/enregistrés chez Google|stored with Google/i);
+  }
+  expect((await page.request.get("/api/contact")).status()).toBe(404);
+});
 
-  test("points at each missing field, first one focused", async ({ page }) => {
-    let calls = 0;
-    await page.route("**/api/contact", (route) => {
-      calls++;
-      return route.abort();
-    });
-    await page.goto("/fr");
-    const send = page.getByRole("button", { name: "Envoyer" });
-    await send.click();
-    await expect(page.locator(".fault")).toHaveCount(4);
-    const name = page.getByLabel("Nom", { exact: true });
-    await expect(name).toBeFocused();
-    await expect(name).toHaveAccessibleDescription("Écrivez votre nom.");
-    await fill(page);
-    await expect(page.locator(".fault")).toHaveCount(0);
-    await page.getByLabel("Email", { exact: true }).fill("jeanne@domaine");
-    await send.click();
-    await expect(page.locator(".fault")).toContainText("nom@domaine.com");
-    expect(calls).toBe(0);
-  });
-
-  test("tells each outcome, keeps the text, takes a second message", async ({
-    page,
-  }) => {
-    const answers = [
-      { status: 429, json: { result: "error", reason: "rate_limited" } },
-      { status: 504, json: { result: "error", reason: "timeout" } },
-      { status: 500, json: { result: "error" } },
-      { status: 422, json: { result: "error", reason: "bad_email" } },
-      { status: 200, json: { result: "success" } },
-      { status: 200, json: { result: "success" } },
-    ];
-    let payload: Record<string, string> = {};
-    await page.route("**/api/contact", (route) => {
-      payload = route.request().postDataJSON();
-      return route.fulfill(answers.shift()!);
-    });
-    await page.goto("/fr");
-    const send = page.getByRole("button", { name: "Envoyer" });
-    const alert = page.locator(".verdict[role=alert]");
-    await fill(page);
-    for (const words of ["dix minutes", "tarde trop", "n’est pas parti"]) {
-      await send.click();
-      await expect(alert).toContainText(words);
-      // L'adresse est dans le message, et rien de ce qui est écrit ne se perd.
-      const mail = (await page.locator(".contact-mail").textContent())!;
-      await expect(alert.getByRole("link", { name: mail })).toHaveAttribute(
-        "href",
-        `mailto:${mail}`,
-      );
-      await expect(page.getByLabel("Nom", { exact: true })).toHaveValue(
-        "Portfolio QA",
-      );
-      await expect(page.getByLabel(/^Message/)).toHaveValue(
-        "Message intercepté par le test.",
-      );
-      await expect(page.getByRole("checkbox")).toBeChecked();
-    }
-    await send.click();
-    await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
-    for (let i = 0; i < 2; i++) {
-      await fill(page);
-      await send.click();
-      await expect(page.locator(".verdict[role=status]")).toContainText(
-        "Merci",
-      );
-      await expect(send).toBeFocused();
-    }
-    expect(Object.keys(payload)).toEqual([
-      "name",
-      "email",
-      "message",
-      "hp_ref",
-    ]);
-    expect(payload.hp_ref).toBe("");
-  });
+test("the development server stays on this computer", () => {
+  const config = readFileSync("vite.config.ts", "utf8");
+  expect(config.match(/\bhost:.*$/gm)).toEqual([
+    'host: "localhost", port: 8080 },',
+  ]);
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(scripts.dev).not.toContain("--host");
 });
 
 for (const [width, reducedMotion] of [
@@ -1502,10 +1435,6 @@ for (const [width, reducedMotion] of [
     };
     await page.goto("/fr");
     await page.waitForTimeout(900);
-    await audit();
-    // Formulaire avec toutes ses erreurs.
-    await page.getByRole("button", { name: "Envoyer" }).click();
-    await page.waitForTimeout(700);
     await audit();
     await page.goto("about:blank");
     await page.goto("/fr#levitation");

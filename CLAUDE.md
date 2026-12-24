@@ -123,19 +123,11 @@ An open project is `#beautybay`, `#levitation` or `#konecta`. Opening pushes an
 entry, browsing replaces it, closing goes back. See
 [ProjectsSection.tsx](src/components/sections/ProjectsSection.tsx).
 
-## Contact form
+## Contact
 
-[ContactSection.tsx](src/components/sections/ContactSection.tsx) →
-[api/contact.mjs](api/contact.mjs) → Google Apps Script
-([Code.gs](google-apps-script/Code.gs), address in `GOOGLE_SCRIPT_URL`). The function
-answers with a `reason`, and each one has its message in `t.contact.errors`.
-**A change to `Code.gs` must be deployed by hand** in Apps Script (Manage deployments,
-edit, new version). `CONTACT_SECRET` is shared by Vercel and the script properties, never
-written in the repository: without it on both sides, no message goes through. `hp_ref` is a trap for robots: a browser must never fill it, so
-keep a name that means nothing.
-
-No IP address is kept: limits count a fingerprint made with `CONTACT_SECRET`, forgotten after
-ten minutes. When a message cannot leave, the form gives the email address and keeps the text.
+[ContactSection.tsx](src/components/sections/ContactSection.tsx): the email address and the
+profiles, no form and no server function (removed on the owner's decision). The site
+collects nothing, so no consent text is needed there.
 
 Google Analytics loads only after consent
 ([CookieConsent.tsx](src/components/CookieConsent.tsx)).
