@@ -250,6 +250,45 @@ for (const [name, width, height] of [
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   });
 
+test("the cards open as a fan and end exactly in the gallery", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  const cards = () =>
+    page.locator(".project-card").evaluateAll((all) =>
+      all.map((el) => {
+        const { a, b, e } = new DOMMatrix(getComputedStyle(el).transform);
+        return {
+          x: e,
+          turn: (Math.atan2(b, a) * 180) / Math.PI,
+          size: Math.hypot(a, b),
+        };
+      }),
+    );
+  await passage(page, 0.3);
+  const pack = await cards();
+  // Empilées : même place, inclinaisons différentes, BeautyBay devant.
+  expect(pack.map((card) => Math.round(card.x))).toEqual([0, 0, 0]);
+  expect(pack[0].turn).toBeLessThan(pack[1].turn);
+  expect(pack[1].turn).toBeLessThan(pack[2].turn);
+  let before = pack[1].x;
+  for (const part of [0.5, 0.7, 0.85]) {
+    await passage(page, part);
+    const [, second, third] = await cards();
+    expect(second.x).toBeGreaterThan(before);
+    expect(third.x).toBeGreaterThan(second.x);
+    before = second.x;
+  }
+  await passage(page, 1);
+  const open = await cards();
+  await scrollTo(page, await galleryTop(page, 0));
+  await page.waitForTimeout(500);
+  expect(await cards()).toEqual(open);
+  expect(open[0]).toEqual({ x: 0, turn: 0, size: 1 });
+  expect(await offCentre(page, 0)).toBe(0);
+});
+
 test("the gallery follows the scroll, both ways, one name at a time", async ({
   page,
 }) => {

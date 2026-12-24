@@ -975,6 +975,13 @@ dialog::backdrop {
       touch-action: pan-y;
       user-select: none;
     }
+    /* Dans la pile, la première carte est devant. Les textes restent dessus. */
+    & .project:first-child .project-card {
+      z-index: 2;
+    }
+    & .project:nth-child(2) .project-card {
+      z-index: 1;
+    }
     & .gallery[data-drag] .project-card {
       cursor: grabbing;
     }
@@ -1035,6 +1042,7 @@ dialog::backdrop {
       top: calc(var(--top) + var(--high));
       left: calc(50% - var(--row) / 2);
       width: var(--row);
+      z-index: 3;
       padding-top: 42px;
       pointer-events: none;
     }

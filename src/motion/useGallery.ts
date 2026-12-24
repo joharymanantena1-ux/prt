@@ -32,6 +32,9 @@ const toRun = (at: number) => {
   );
 };
 
+/* L'inclinaison de chaque carte dans la pile, en degrés. */
+const FAN = [-5, 1, 7];
+
 /* Durée du plus long dessin, retards compris (index.css). */
 const PLAY = 880;
 /* Une carte est arrivée quand il lui reste moins que ça à parcourir. */
@@ -192,8 +195,14 @@ export function useGallery(
     };
     const draw = () => {
       enter();
+      /* L'éventail : les cartes montent empilées, puis s'ouvrent jusqu'à leur
+         place sur la courbe. À 1, c'est exactement la galerie. */
+      const fan = ease(clamp((open - 0.4) / 0.6, 0, 1));
+      const pack = 1 - fan;
+      // Les textes viennent quand les cartes sont presque en place.
+      const told = clamp((open - 0.8) / 0.2, 0, 1);
       items.forEach(({ card, dim, back, front, name, rest }, i) => {
-        const at = i - now;
+        const at = i * fan - now;
         const far = Math.abs(at);
         // Ce qui ne se voit pas ne coûte rien.
         put(card, "visibility", far > 1.7 ? "hidden" : "");
@@ -202,12 +211,13 @@ export function useGallery(
           put(
             card,
             "transform",
-            `translate(${(x * width).toFixed(1)}px, ${(y * width).toFixed(1)}px) rotate(${turn.toFixed(2)}deg) scale(${scale.toFixed(4)})`,
+            `translate(${(x * width).toFixed(1)}px, ${(y * width).toFixed(1)}px) rotate(${(turn + pack * FAN[i]).toFixed(2)}deg) scale(${(scale * (1 - 0.1 * pack)).toFixed(4)})`,
           );
           put(dim, "visibility", far < 0.01 ? "hidden" : "");
           put(dim, "opacity", (0.6 * Math.min(1, far)).toFixed(2));
-          // L'écran traîne un peu, le téléphone devance la carte.
-          const shift = clamp(at, -1, 1) * width;
+          // L'écran traîne un peu, le téléphone devance la carte. Rien ne bouge
+          // dans une carte pendant l'éventail : elle ne se redessine pas.
+          const shift = clamp(i - now, -1, 1) * width;
           put(
             back,
             "transform",
@@ -223,9 +233,10 @@ export function useGallery(
         put(
           name,
           "transform",
-          `translateY(${(clamp(at / 0.46, -1, 1) * 135).toFixed(1)}%)`,
+          `translateY(${(clamp((i - now) / 0.46 + 1 - told, -1, 1) * 135).toFixed(1)}%)`,
         );
-        put(rest, "opacity", clamp(1 - far / 0.3, 0, 1).toFixed(2));
+        const near = clamp(1 - Math.abs(i - now) / 0.3, 0, 1);
+        put(rest, "opacity", (told * near).toFixed(2));
       });
       mark(now);
     };

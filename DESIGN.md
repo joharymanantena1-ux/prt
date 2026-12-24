@@ -55,7 +55,8 @@ and the section it opens.
 The portrait stays still and darkens to 45% at most, the name, job and button rise and
 fade. Then one forest wave (`#163a2f`) edged with a 3 px lemon line climbs over them in
 0.8 screen of scroll and flattens as it reaches the top. The face is dark before the
-wave touches it. No lemon surface. With reduced motion the wave is a fixed separation.
+wave touches it. No lemon surface. The three cards climb with it, stacked, then open as a
+fan to their places on the ribbon; phones have the wave alone. With reduced motion the wave is a fixed separation.
 
 ## Projects
 
