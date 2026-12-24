@@ -2017,7 +2017,11 @@ dialog::backdrop {
     stroke-dashoffset: 1.05;
   }
   .js:not([data-light]) .project:not([data-seen]) .a-shuttle {
-    transform: translate(-170px, 200px);
+    --east: -170px;
+    --south: 200px;
+  }
+  .js .project .a-shuttle {
+    transform: translate(var(--east), var(--south));
   }
   .js .project[data-live] .a-lift {
     transform: translateY(calc((1 - var(--shown)) * -9px));
@@ -2182,6 +2186,16 @@ dialog::backdrop {
   inherits: false;
   initial-value: 1;
 }
+@property --east {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --south {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 @keyframes show {
   from {
     --shown: 0;
@@ -2195,19 +2209,24 @@ dialog::backdrop {
 /* Les tronçons du trajet, à la même vitesse. */
 @keyframes ride {
   from {
-    transform: translate(-170px, 200px);
+    --east: -170px;
+    --south: 200px;
   }
   18.4% {
-    transform: translate(-170px, 132px);
+    --east: -170px;
+    --south: 132px;
   }
   41.6% {
-    transform: translate(-84px, 132px);
+    --east: -84px;
+    --south: 132px;
   }
   64.3% {
-    transform: translate(-84px, 48px);
+    --east: -84px;
+    --south: 48px;
   }
   87% {
-    transform: translate(0, 48px);
+    --east: 0px;
+    --south: 48px;
   }
 }
 @keyframes sign {
