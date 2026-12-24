@@ -1863,7 +1863,7 @@ dialog::backdrop {
   color: var(--text);
   white-space: nowrap;
 }
-/* À droite, contre la langue, dont la zone de clic a déjà un vide. */
+/* Au milieu de la place libre. La zone de clic de la langue a déjà un vide. */
 .bar .cookies {
   display: none;
   margin: 0 -14px 0 auto;
