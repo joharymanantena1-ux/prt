@@ -2,7 +2,7 @@
  * Apps Script — réception du formulaire de contact du portfolio.
  *
  * Flux : Front (ContactSection.tsx) → Fonction Vercel (api/contact.mjs) → CE script.
- * Le proxy Vercel POST un JSON : { name, email, subject, message }.
+ * Le proxy Vercel POST un JSON : { secret, name, email, subject, message }.
  *
  * Ce script :
  *   1. Écrit chaque message dans le Google Sheet (avec mise en forme soignée).
@@ -23,7 +23,11 @@
  *      Copie l'URL « /exec ».
  *   7. Sur Vercel (Settings → Environment Variables) :
  *        GOOGLE_SCRIPT_URL = <l'URL /exec copiée>
+ *        CONTACT_SECRET    = <une longue valeur au hasard, 32 caractères au moins>
  *      Re-déploie le site.
+ *   8. Ici, Paramètres du projet (roue dentée) → Propriétés du script → ajoute
+ *        CONTACT_SECRET, avec la même valeur. Ne l'écris jamais dans ce fichier :
+ *      le dépôt est public. Sans elle, le script refuse tous les messages.
  *
  *   À chaque modif du script, refais « Déployer → Gérer les déploiements →
  *   crayon → Nouvelle version » pour que l'URL reflète les changements.
@@ -35,6 +39,9 @@ var SHEET_NAME   = "Messages";          // onglet où sont écrits les messages
 var NOTIFY_EMAIL = "";                   // laisse vide = utilise ton email de compte Google
 var TIMEZONE     = "Indian/Antananarivo"; // fuseau pour l'horodatage
 var BRAND        = "#14b8a6";            // teal — accent du portfolio (en-têtes)
+
+// Longueur minimale du secret partagé avec Vercel (même règle : api/contact.mjs).
+var MIN_SECRET = 32;
 
 // Limite commune à tous les serveurs Vercel. Elle protège aussi le quota
 // d'emails du compte Google.
@@ -50,6 +57,12 @@ var HEADERS = ["Date", "Nom", "Email", "Sujet", "Message", "Statut"];
 function doPost(e) {
   try {
     var data = parsePayload(e);
+
+    // Avant tout le reste : seul le site connaît le secret.
+    if (!isTrusted(data.secret)) {
+      console.error("Appel refusé : secret absent ou différent.");
+      return jsonOut({ result: "error", reason: "forbidden" });
+    }
 
     var name    = cleanField(data.name,    MAX_LENGTH.name);
     var email   = cleanField(data.email,   MAX_LENGTH.email);
@@ -82,6 +95,18 @@ function doPost(e) {
 }
 
 // ── Sécurité ─────────────────────────────────────────────────────────────────
+// Compare avec la propriété CONTACT_SECRET, en lisant toujours tout : la durée
+// ne dit rien sur le nombre de caractères justes.
+function isTrusted(given) {
+  var secret = PropertiesService.getScriptProperties().getProperty("CONTACT_SECRET") || "";
+  if (secret.length < MIN_SECRET || typeof given !== "string") return false;
+  var difference = secret.length ^ given.length;
+  for (var i = 0; i < secret.length; i++) {
+    difference |= secret.charCodeAt(i) ^ given.charCodeAt(i % (given.length || 1));
+  }
+  return difference === 0;
+}
+
 // Texte brut, sans l'apostrophe de protection que le proxy ajoute déjà.
 function cleanField(value, max) {
   return String(value == null ? "" : value)
@@ -286,6 +311,7 @@ function testInsert() {
   doPost({
     postData: {
       contents: JSON.stringify({
+        secret: PropertiesService.getScriptProperties().getProperty("CONTACT_SECRET"),
         name: "Test Visiteur",
         email: "test@example.com",
         subject: "Bonjour 👋",

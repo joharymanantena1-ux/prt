@@ -11,9 +11,14 @@
 //
 // Config: set GOOGLE_SCRIPT_URL in the Vercel project (Settings → Environment Variables).
 // Falls back to the build-time VITE_GOOGLE_SCRIPT_URL if present.
+// Set CONTACT_SECRET too, the same value as in the Apps Script properties: the
+// script refuses every call that does not carry it. Without it, nothing is sent.
 
 const MAX_BODY_BYTES = 64 * 1024;
 const LIMITS = { name: 120, email: 254, subject: 200, message: 10000 };
+
+// Same rule in Code.gs: a short secret could be guessed.
+const MIN_SECRET = 32;
 
 // Google usually answers in 2 to 5 s. The browser waits a little longer (25 s,
 // see ContactSection) so that the visitor reads this answer, not a cut-off.
@@ -91,7 +96,11 @@ function isForeignOrigin(request) {
 export async function POST(request) {
   const scriptUrl =
     process.env.GOOGLE_SCRIPT_URL || process.env.VITE_GOOGLE_SCRIPT_URL || "";
-  if (!scriptUrl) return fail(500, "endpoint_not_configured");
+  const secret = process.env.CONTACT_SECRET || "";
+  if (!scriptUrl || secret.length < MIN_SECRET) {
+    console.error("contact: GOOGLE_SCRIPT_URL or CONTACT_SECRET is missing");
+    return fail(500, "endpoint_not_configured");
+  }
   if (isForeignOrigin(request)) return fail(403, "forbidden");
 
   // An HTML form of another site cannot send JSON.
@@ -144,6 +153,7 @@ export async function POST(request) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        secret,
         name: asPlainText(fields.name),
         email: fields.email,
         subject: asPlainText(fields.subject),

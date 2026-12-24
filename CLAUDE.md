@@ -106,7 +106,8 @@ entry, browsing replaces it, closing goes back. See
 ([Code.gs](google-apps-script/Code.gs), address in `GOOGLE_SCRIPT_URL`). The function
 answers with a `reason`, and each one has its message in `t.contact.errors`.
 **A change to `Code.gs` must be deployed by hand** in Apps Script (Manage deployments,
-edit, new version). `hp_ref` is a trap for robots: a browser must never fill it, so
+edit, new version). `CONTACT_SECRET` is shared by Vercel and the script properties, never
+written in the repository: without it on both sides, no message goes through. `hp_ref` is a trap for robots: a browser must never fill it, so
 keep a name that means nothing.
 
 Google Analytics loads only after consent
