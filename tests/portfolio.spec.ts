@@ -754,6 +754,50 @@ test("a project name is never cut, wherever the page stops", async ({
   }
 });
 
+test("the lemon dot goes down the path and lights the line it stops at", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [375, 812],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/fr");
+    await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
+    const stops: number[] = [];
+    for (const part of [0.85, 0.12, 0.85]) {
+      await page.evaluate((k) => {
+        const path = document.querySelector(".path")!.getBoundingClientRect();
+        scrollTo({
+          top: path.top + scrollY - k * innerHeight,
+          behavior: "instant",
+        });
+      }, part);
+      await page.waitForTimeout(900);
+      const seen = await page.evaluate(() => {
+        const dot = document
+          .querySelector(".path-dot")!
+          .getBoundingClientRect();
+        const lines = [...document.querySelectorAll(".path li")];
+        const lit = lines.filter((line) => line.hasAttribute("data-lit"));
+        const box = lit[0].getBoundingClientRect();
+        return {
+          lit: lit.length,
+          index: lines.indexOf(lit[0]),
+          off: Math.abs(
+            (dot.top + dot.bottom) / 2 - (box.top + box.bottom) / 2,
+          ),
+        };
+      });
+      expect(seen.lit).toBe(1);
+      expect(seen.off).toBeLessThan(2);
+      stops.push(seen.index);
+    }
+    expect(stops).toEqual([0, 3, 0]);
+  }
+});
+
 test("a sweep lasts 0.6 s at most; quick clicks all count", async ({
   page,
 }) => {

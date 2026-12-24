@@ -50,11 +50,10 @@ export const fr = {
   },
   about: {
     title: "À propos",
-    before:
-      "Je suis software engineer à Antananarivo et je développe des applications ",
+    before: "Je développe des applications ",
     accent: "de bout en bout",
     after:
-      ", du modèle de données à l’écran. Éducation, logistique, e-\u2060commerce\u00a0: je commence par comprendre les personnes et leurs usages. En parallèle, je me forme à l’intelligence artificielle, à l’ESTIA et avec Google Cloud.",
+      " à Antananarivo, et je me forme à l’intelligence artificielle, à l’ESTIA et avec Google Cloud.",
     path: "Parcours",
     steps: [
       {

@@ -1457,7 +1457,33 @@ dialog::backdrop {
   letter-spacing: -0.01em;
 }
 .path {
+  position: relative;
   margin-top: 56px;
+  padding-left: 48px;
+}
+.path svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 100%;
+  overflow: visible;
+}
+.path path {
+  fill: none;
+  stroke: var(--leaf);
+  stroke-linecap: round;
+  stroke-width: 14px;
+}
+/* Posé sur la première ligne ; motion/usePath.ts le fait descendre. */
+.path-dot {
+  position: absolute;
+  top: calc(12.5% - 7px);
+  left: 14px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 .path li {
   display: grid;
@@ -1475,6 +1501,15 @@ dialog::backdrop {
 .path-where {
   font-weight: 600;
 }
+.path li > * {
+  transition: color 0.25s var(--ease);
+}
+.path li[data-lit] > * {
+  color: var(--text);
+}
+.path li[data-lit] .path-where {
+  color: var(--accent);
+}
 @media (min-width: 768px) {
   .path li {
     grid-template-columns: 2fr 4fr 2fr;
@@ -1484,6 +1519,16 @@ dialog::backdrop {
   .about-body {
     grid-column: 5 / -1;
     margin-top: 0;
+  }
+  /* Le ruban passe dans la marge : les textes restent sur la colonne. */
+  .path {
+    padding-left: 0;
+  }
+  .path svg {
+    left: -60px;
+  }
+  .path-dot {
+    left: -46px;
   }
 }
 

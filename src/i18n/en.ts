@@ -49,11 +49,10 @@ export const en: Dict = {
   },
   about: {
     title: "About",
-    before:
-      "I’m a software engineer based in Antananarivo, and I build applications ",
+    before: "I build applications ",
     accent: "end to end",
     after:
-      ", from the data model to the screen. Education, logistics, e-\u2060commerce: I start by understanding people and how they work. I’m also studying artificial intelligence, at ESTIA and with Google Cloud.",
+      " in Antananarivo, and I’m studying artificial intelligence, at ESTIA and with Google Cloud.",
     path: "Experience",
     steps: [
       {
