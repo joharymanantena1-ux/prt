@@ -89,7 +89,6 @@ export const en: Dict = {
     line: "A team to join, a product to evolve or an idea to bring to life.",
     copy: "Copy address",
     copied: "Address copied",
-    phone: "Phone",
     form: "Contact form",
     required: "All fields are required.",
     name: "Name",

@@ -8,7 +8,7 @@ import {
 } from "react";
 import { CircleAlert } from "lucide-react";
 import { useT } from "@/i18n";
-import { EMAIL, GITHUB, LINKEDIN, PHONE, PHONE_TEL } from "@/contact";
+import { EMAIL, GITHUB, LINKEDIN } from "@/contact";
 import { useMagnetic } from "@/motion/hooks";
 import Waves from "@/components/Waves";
 
@@ -262,12 +262,6 @@ export default function ContactSection() {
                 <a className="text-link" href={GITHUB} {...external}>
                   GitHub
                   <span className="sr-only"> ({t.projects.newTab})</span>
-                </a>
-              </li>
-              <li>
-                <a className="text-link" href={`tel:${PHONE_TEL}`}>
-                  <span className="sr-only">{t.contact.phone} </span>
-                  {PHONE}
                 </a>
               </li>
             </ul>

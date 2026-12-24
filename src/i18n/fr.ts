@@ -90,7 +90,6 @@ export const fr = {
     line: "Une équipe à rejoindre, un produit à faire évoluer ou une idée à concrétiser.",
     copy: "Copier l’adresse",
     copied: "Adresse copiée",
-    phone: "Téléphone",
     form: "Formulaire de contact",
     required: "Tous les champs sont obligatoires.",
     name: "Nom",

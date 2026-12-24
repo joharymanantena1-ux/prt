@@ -50,7 +50,8 @@ the owner, and a test checks it.
 - [src/data/technologies.ts](src/data/technologies.ts): the sixteen logos and their
   size. Files are the brands' originals, never redrawn or recolored: sources in
   [src/assets/tech/README.md](src/assets/tech/README.md).
-- [src/contact.ts](src/contact.ts): email, phone, profiles.
+- [src/contact.ts](src/contact.ts): email and profiles. **No phone number
+  anywhere**, a test checks it.
 - Client logos are alpha masks made by
   [generate-logo-masks.mjs](scripts/generate-logo-masks.mjs).
 - Photo: put the final one at `public/images/johary-new.jpg`, run

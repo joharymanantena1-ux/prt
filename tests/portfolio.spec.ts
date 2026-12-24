@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { readdirSync, readFileSync } from "node:fs";
 
 /* Sans l'ouverture ni le bandeau cookies, sauf dans leurs tests. */
 const quiet = async (page: Page) =>
@@ -114,6 +115,8 @@ test("the content follows the brief: order, one main action, banned words", asyn
       /full[\s-]?stack|UI\s?\/\s?UX|big data|30\s?%|ERPNext|DayByDay|Cryptomoney/i,
     );
     expect(html).toContain("AI Enthusiast");
+    // Aucun numéro : ni lien, ni texte, ni données structurées.
+    expect(html).not.toMatch(/tel:|telephone|\+?261[\s.]?\d{2}/i);
     await page.goto(path);
     expect(
       await page
@@ -123,6 +126,24 @@ test("the content follows the brief: order, one main action, banned words", asyn
     await expect(page.locator(".path li")).toHaveCount(4);
     await expect(page.locator(".hero .button")).toHaveCount(1);
   }
+});
+
+test("no phone number is left in the code or in the built files", () => {
+  const files = (folder: string): string[] =>
+    readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? files(`${folder}/${entry.name}`)
+        : [`${folder}/${entry.name}`],
+    );
+  const texts = ["src", "api", "scripts", "google-apps-script", "dist"]
+    .flatMap(files)
+    // Les tracés des logos sont des suites de chiffres, pas des numéros.
+    .filter((file) => /\.(tsx?|mjs|gs|html|js|xml|txt|json)$/.test(file));
+  expect(texts.length).toBeGreaterThan(40);
+  for (const file of texts)
+    expect(readFileSync(file, "utf8"), file).not.toMatch(
+      /["'`(]tel:|\+261|\b261[\s.]\d{2}[\s.]\d{2}|\b03[2348][\s.]?\d{2}[\s.]?\d{3}[\s.]?\d{2}\b/,
+    );
 });
 
 test("without JavaScript, or if the site fails to start, all is readable", async ({
