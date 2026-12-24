@@ -739,7 +739,9 @@ test("contact opens under the sweep and focuses its title", async ({
   await expect(page.locator("#contact-title")).toBeFocused();
   await expect(page.locator(".sweep")).toHaveCount(0);
   await expect(page).toHaveURL(/#contact$/);
-  await expect(page.locator("html")).toHaveAttribute("data-zone", "contact");
+  // Toute la section tient sous la barre, du titre aux profils.
+  await expect(page.locator("#contact-title")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".contact-actions")).toBeInViewport({ ratio: 1 });
   await page.goBack();
   await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
   // Arrivée directe.
@@ -1148,8 +1150,204 @@ test("the wave into contact: no seam, stops with the button and off screen", asy
   // Le logo est clair sur forêt, forêt sur citron.
   const ink = page.locator(".bar-home .logo path").last();
   await expect(ink).toHaveCSS("stroke", "rgb(212, 242, 74)");
+  // Écran bas : la section passe sous la barre, qui prend sa couleur.
+  await page.setViewportSize({ width: 1024, height: 500 });
   await page.goto("/fr#contact");
   await expect(ink).toHaveCSS("stroke", "rgb(15, 42, 34)");
+});
+
+for (const [path, write, subject, copy, copied] of [
+  [
+    "/fr",
+    "M’écrire",
+    "Contact depuis votre portfolio",
+    "Copier l’adresse",
+    "Adresse copiée",
+  ],
+  [
+    "/",
+    "Email me",
+    "Contact from your portfolio",
+    "Copy address",
+    "Address copied",
+  ],
+])
+  test(`contact on ${path}: a ready email, an address to copy, the profiles`, async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(`${path}#contact`);
+    await expect(page.locator("html")).toHaveAttribute("data-zone", /./);
+    const contact = page.locator("#contact");
+    const mail = contact.locator(".contact-mail");
+    const address = (await mail.textContent())!;
+    expect(address).toMatch(/^[^@\s]+@[^@\s]+$/);
+    const button = contact.getByRole("link", { name: write, exact: true });
+    for (const link of [mail, button]) {
+      const url = new URL((await link.getAttribute("href"))!);
+      expect(url.protocol + url.pathname).toBe(`mailto:${address}`);
+      expect(url.searchParams.get("subject")).toBe(subject);
+    }
+    // Au clavier, dans l'ordre de lecture.
+    await page.locator("#contact-title").focus();
+    for (const name of [address, write, copy, "LinkedIn", "GitHub"]) {
+      await page.keyboard.press("Tab");
+      await expect(page.locator(":focus")).toContainText(name);
+    }
+    const profiles = contact.locator("li a");
+    await expect(profiles).toHaveCount(2);
+    for (const [i, start] of [
+      "https://www.linkedin.com/in/",
+      "https://github.com/",
+    ].entries()) {
+      const link = profiles.nth(i);
+      expect(await link.getAttribute("href")).toContain(start);
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", /noopener/);
+    }
+    // La confirmation se lit, s'annonce, puis s'efface sans rien déplacer.
+    const button2 = contact.locator(".contact-copy");
+    await expect(button2).toHaveAccessibleName(copy);
+    const before = await button2.boundingBox();
+    await button2.click();
+    await expect(button2).toHaveAccessibleName(copied);
+    await expect(contact.getByRole("status")).toHaveText(copied);
+    expect(await button2.boundingBox()).toEqual(before);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      address,
+    );
+    await expect(button2).toHaveAccessibleName(copy);
+    await expect(contact.getByRole("status")).toHaveText("");
+    // Copie refusée : l'adresse est sélectionnée.
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error("no"));
+    });
+    await button2.click();
+    await expect
+      .poll(() => page.evaluate(() => String(getSelection())))
+      .toBe(address);
+    await expect(button2).toHaveAccessibleName(copy);
+  });
+
+test("contact is shorter than the screen and leaves no void", async ({
+  page,
+}) => {
+  for (const [width, height] of [
+    [375, 812],
+    [768, 1024],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/fr");
+    const { tall, gaps, mail } = await page.evaluate(() => {
+      const box = (selector: string) =>
+        document.querySelector(selector)!.getBoundingClientRect();
+      const section = box("#contact");
+      const title = box("#contact-title");
+      const line = box(".contact-line");
+      const actions = box(".contact-actions");
+      return {
+        tall: section.height,
+        gaps: [
+          title.top - section.top,
+          line.top - title.bottom,
+          section.bottom - actions.bottom,
+        ],
+        mail: box(".contact-mail").width / box(".contact .grid").width,
+      };
+    });
+    expect(tall, `${width}`).toBeLessThan(height * 0.8);
+    expect(Math.max(...gaps), `${width}`).toBeLessThanOrEqual(80);
+    // L'adresse est grande : elle remplit sa colonne.
+    expect(mail, `${width}`).toBeGreaterThan(0.6);
+  }
+  // Même hauteur dans les deux langues : en bas de page, rien ne bouge.
+  const heights: number[][] = [];
+  for (const path of ["/fr", "/"]) {
+    await page.goto(path);
+    const all: number[] = [];
+    for (const width of [320, 344, 360, 375, 390, 412, 430, 600, 768, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      all.push(
+        await page
+          .locator("#contact")
+          .evaluate((el) => Math.round(el.getBoundingClientRect().height)),
+      );
+    }
+    heights.push(all);
+  }
+  expect(heights[0]).toEqual(heights[1]);
+});
+
+test("a wave fills the email button on hover and focus, never by touch", async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr#contact");
+  await expect(page.locator("html")).toHaveAttribute("data-zone", /./);
+  const button = page.locator(".is-liquid");
+  const wave = button.locator(".fill");
+  /* Place de la vague dans le bouton : 0, elle attend dessous ; 1, elle le
+     couvre jusqu'au-dessus de sa crête. */
+  const filled = () =>
+    button.evaluate((el) => {
+      const inside = el.getBoundingClientRect();
+      const water = el.querySelector(".fill")!.getBoundingClientRect();
+      if (water.top >= inside.bottom - 2) return 0;
+      const crest = (water.height * 46) / 160;
+      return water.top + crest <= inside.top + 1 && water.right >= inside.right
+        ? 1
+        : 0.5;
+    });
+  expect(await filled()).toBe(0);
+  await button.hover();
+  await expect.poll(filled).toBe(1);
+  await expect(wave).toHaveCSS("transition-duration", "0.5s");
+  await page.mouse.move(5, 300);
+  await expect.poll(filled).toBe(0);
+  await page.locator(".contact-mail").focus();
+  await page.keyboard.press("Tab");
+  await expect(button).toBeFocused();
+  await expect.poll(filled).toBe(1);
+  // Le texte reste lisible sur les deux verts que la vague fait se croiser.
+  const contrasts = await button.evaluate((el) => {
+    const light = (color: string) => {
+      const [r, g, b] = color
+        .match(/[\d.]+/g)!
+        .slice(0, 3)
+        .map((value) => Number(value) / 255)
+        .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const text = light(getComputedStyle(el).color);
+    return [
+      getComputedStyle(el).backgroundColor,
+      getComputedStyle(el.querySelector(".fill")!).fill,
+    ].map((ground) => (text + 0.05) / (light(ground) + 0.05));
+  });
+  expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(4.5);
+
+  const phone = await browser.newContext({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const other = await phone.newPage();
+  await other.goto("/fr#contact");
+  await expect(other.locator("html")).toHaveAttribute("data-zone", /./);
+  // Le lien ne doit pas ouvrir la messagerie de la machine.
+  await other.evaluate(() =>
+    document.addEventListener("click", (event) => event.preventDefault()),
+  );
+  const rest = await other
+    .locator(".fill")
+    .evaluate((el) => getComputedStyle(el).transform);
+  await other.locator(".is-liquid").tap();
+  await other.waitForTimeout(600);
+  await expect(other.locator(".fill")).toHaveCSS("transform", rest);
+  await phone.close();
 });
 
 test.describe("opening", () => {

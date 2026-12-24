@@ -70,6 +70,20 @@ export function RiseWave() {
   );
 }
 
+/** La vague qui remplit un bouton : la même courbe, une période par largeur. */
+const FILL = filled({ middle: 26, tall: 20, second: 5, turn: 1 });
+export const Fill = () => (
+  <svg
+    className="fill"
+    viewBox={`0 0 ${PERIOD * 3} ${HEIGHT}`}
+    preserveAspectRatio="none"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d={FILL} />
+  </svg>
+);
+
 /** Séparation en rubans. La vague de devant a la couleur de la section qui
  *  suit : elle en est le bord haut. */
 export default function Waves({ className = "" }: { className?: string }) {

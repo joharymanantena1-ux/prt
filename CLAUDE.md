@@ -112,6 +112,8 @@ the owner, and a test checks it.
   steady 30 frames per second (energy saver) keeps everything. `tests/portfolio.spec.ts`
   blocks it, so that a busy computer does not change the results;
   `tests/slow-device.spec.ts` tests it.
+- **Liquid button** (`Fill` in [Waves.tsx](src/components/Waves.tsx)): the wave of the
+  "M'écrire" button, a CSS transition on hover and keyboard focus, 0.5 s.
 - Scroll-linked parallax is native CSS inside `@supports`.
 - `html.js` guards every hidden starting state. The script in `index.html` removes it
   if the app has not started after 4 s, and `App.tsx` puts it back if it starts later, so **the CSS outside it must always be the finished
@@ -125,9 +127,12 @@ entry, browsing replaces it, closing goes back. See
 
 ## Contact
 
-[ContactSection.tsx](src/components/sections/ContactSection.tsx): the email address and the
-profiles, no form and no server function (removed on the owner's decision). The site
-collects nothing, so no consent text is needed there.
+[ContactSection.tsx](src/components/sections/ContactSection.tsx): the email address, a
+button that opens an email with its subject filled in (`contact.subject`), a button that
+copies the address, and the profiles. No form and no server function: removed on the
+owner's decision. The site collects nothing, so no consent text is needed there. The
+address is sized on its own width: check 320 px and 1024 px if it changes. On most screens
+the section is shorter than the screen, so the bar keeps its page colours.
 
 Google Analytics loads only after consent
 ([CookieConsent.tsx](src/components/CookieConsent.tsx)).

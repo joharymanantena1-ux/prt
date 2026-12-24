@@ -1683,11 +1683,9 @@ dialog::backdrop {
 .contact {
   --focus: var(--bg);
   --rule: var(--bg);
-  min-height: 100vh;
-  min-height: 100svh;
   /* La section a sa propre place pour la barre. */
   scroll-margin-top: calc(-1 * var(--bar));
-  padding-block: calc(var(--bar) + 24px) 96px;
+  padding-block: var(--bar) 56px;
   background: var(--accent);
   color: var(--bg);
 }
@@ -1702,37 +1700,109 @@ dialog::backdrop {
   line-height: 1.1;
 }
 .contact .grid {
-  row-gap: 56px;
-  margin-top: 32px;
+  row-gap: 32px;
+  margin-top: 20px;
 }
+/* Deux lignes sur téléphone dans les deux langues : la page garde sa hauteur
+   quand la langue change. */
 .contact-line {
   max-width: 24em;
-  font-size: 1.25rem;
+  font-size: clamp(0.9375rem, (100cqw - 2 * var(--margin)) / 18.7, 1.25rem);
   line-height: 1.45;
 }
+/* Sur téléphone, le nom remplit la ligne et le domaine passe dessous. */
 .contact-mail {
   display: block;
   width: fit-content;
-  margin-top: 28px;
-  font-size: clamp(1.125rem, 5cqw, 1.375rem);
-  font-weight: 600;
+  font: 700 min(8.5cqw, 2.75rem) / 1.15 var(--display);
+  letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
-.contact-direct ul {
-  margin-top: 20px;
+.contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 28px;
+}
+.contact-actions .button {
+  flex: 1 1 100%;
+}
+.contact-actions ul {
+  display: flex;
+  gap: 32px;
+  margin-top: 8px;
+}
+.contact-copy > span {
+  grid-area: 1 / 1;
+}
+.contact-copy {
+  --fill: color-mix(in srgb, var(--bg) 14%, var(--accent));
+  display: inline-grid;
+  place-items: center;
+}
+.contact-copy:not([data-copied]) > span + span,
+.contact-copy[data-copied] > span:first-child {
+  visibility: hidden;
+}
+/* La vague monte dans le bouton, le remplit, puis redescend. Les deux verts
+   laissent le texte lisible du début à la fin. Au doigt, il s'enfonce. */
+.button.is-liquid::before {
+  display: none;
+}
+.fill {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 300%;
+  height: calc(100% + 32px);
+  fill: var(--leaf);
+  transform: translateY(101%);
+  transition: transform 0.5s ease-in-out;
+}
+.is-liquid:focus-visible .fill {
+  transform: translateX(-33.3333%);
+}
+@media (hover: hover) {
+  .is-liquid:hover .fill {
+    transform: translateX(-33.3333%);
+  }
 }
 .no-app .needs-js {
   display: none;
 }
-@media (min-width: 1024px) {
-  .contact .grid {
-    margin-top: 48px;
+@media (min-width: 768px) {
+  .contact {
+    padding-bottom: 72px;
   }
-  .contact-direct {
-    grid-column: 1 / span 4;
+  .contact .grid {
+    margin-top: 28px;
   }
   .contact-mail {
-    font-size: clamp(1rem, 1.45cqw, 1.375rem);
+    font-size: 5.2cqw;
+  }
+  .contact-actions {
+    gap: 16px;
+  }
+  .contact-actions .button {
+    flex: none;
+  }
+  .contact-actions ul {
+    margin: 0 0 0 20px;
+  }
+}
+@media (min-width: 1024px) {
+  .contact .grid {
+    margin-top: 40px;
+  }
+  .contact-line {
+    grid-column: 1 / span 4;
+  }
+  .contact-ways {
+    grid-column: 5 / -1;
+  }
+  .contact-mail {
+    font-size: min(3.5cqw, 4.25rem);
   }
 }
 

@@ -92,6 +92,8 @@ export const en: Dict = {
   contact: {
     title: "Let’s talk.",
     line: "A team to join, a product to evolve or an idea to bring to life.",
+    write: "Email me",
+    subject: "Contact from your portfolio",
     copy: "Copy address",
     copied: "Address copied",
   },

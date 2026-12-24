@@ -93,6 +93,9 @@ export const fr = {
   contact: {
     title: "Parlons-en.",
     line: "Une équipe à rejoindre, un produit à faire évoluer ou une idée à concrétiser.",
+    write: "M’écrire",
+    /* Objet du message, déjà rempli. */
+    subject: "Contact depuis votre portfolio",
     copy: "Copier l’adresse",
     copied: "Adresse copiée",
   },

@@ -21,7 +21,7 @@ portrait, and becomes the waves between sections, up to the lemon one that fills
 - Lemon is for the contact button, key words, transitions, one detail per
   illustration and the focus outline: 10% of a still screen at most.
 - Text on lemon is always forest.
-- Contact is the only inverted section.
+- Contact is the only inverted section. It is as tall as its content: title, sentence, address, two buttons, two links.
 - No gradient, glow, purple or blue. Lines are the text colour at 40%.
 - AA contrast everywhere.
 
@@ -87,7 +87,9 @@ on the current job.
 The gallery is moved by the scroll and can be played backwards. The sweep, 0.6 s at
 most, is for contact and opening a project. Changing language slides each text inside
 its line, 0.3 s, and nothing else moves. Everything else is quiet:
-lines of the name rising, a contact button that follows the mouse by 8 px. Only `transform`, `opacity` and `clip-path` move. The page
+lines of the name rising, a contact button that follows the mouse by 8 px. In contact, the
+"M’écrire" button does the same and a small wave in `--leaf` fills it on hover and keyboard
+focus, 0.5 s, then goes down. By touch it is only pressed. Only `transform`, `opacity` and `clip-path` move. The page
 is still at rest except for the skills band, which stops on hover, focus and with its
 button.
 
