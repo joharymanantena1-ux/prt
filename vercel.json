@@ -5,6 +5,7 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": { "api/contact.mjs": { "maxDuration": 30 } },
   "headers": [
     {
       "source": "/(.*)",

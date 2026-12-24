@@ -285,6 +285,11 @@ test("a silent Google script ends in a timeout, not an endless wait", async () =
   try {
     expect(await verdict(await send(good))).toEqual([504, "timeout"]);
     expect(asked).toBe(20000);
+    // Vercel coupe la fonction peu après, même si l'envoi du visiteur traîne.
+    const { maxDuration } = JSON.parse(readFileSync("vercel.json", "utf8"))
+      .functions["api/contact.mjs"];
+    expect(maxDuration * 1000).toBeGreaterThan(asked);
+    expect(maxDuration).toBeLessThanOrEqual(30);
   } finally {
     AbortSignal.timeout = original;
     process.env.GOOGLE_SCRIPT_URL = url;
