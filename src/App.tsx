@@ -1,18 +1,69 @@
-import Index from "./pages/Index";
-import NotFound from "./pages/NotFound";
+import { Component, useEffect, type ReactNode } from "react";
+import { LanguageProvider, useT } from "@/i18n";
+import { dicts, type Route } from "@/i18n/routes";
 import CookieConsent from "@/components/CookieConsent";
-import { LanguageProvider } from "@/i18n";
+import Footer from "@/components/Footer";
+import Navigation from "@/components/Navigation";
+import NotFound from "@/components/NotFound";
+import AboutSection from "@/components/sections/AboutSection";
+import ContactSection from "@/components/sections/ContactSection";
+import HeroSection from "@/components/sections/HeroSection";
+import ProjectsSection from "@/components/sections/ProjectsSection";
+import SkillsSection from "@/components/sections/SkillsSection";
 
-/* Single-page site: Vercel rewrites every path to index.html, so the only
-   routing decision is home vs. not-found — no router needed in the bundle. */
-const path = window.location.pathname.replace(/\/+$/, "");
-const isHome = path === "" || path === "/index.html";
+/** Une erreur d'affichage montre un message et un bouton, pas un écran vide. */
+class CrashGuard extends Component<{ children: ReactNode }> {
+  state = { crashed: false };
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+  render() {
+    if (!this.state.crashed) return this.props.children;
+    const t = dicts[document.documentElement.lang === "fr" ? "fr" : "en"];
+    return (
+      <main className="lost">
+        <h1>{t.crash.title}</h1>
+        <button
+          type="button"
+          className="button is-solid"
+          onClick={() => window.location.reload()}
+        >
+          <span>{t.crash.reload}</span>
+        </button>
+      </main>
+    );
+  }
+}
 
-const App = () => (
-  <LanguageProvider>
-    {isHome ? <Index /> : <NotFound />}
-    <CookieConsent />
-  </LanguageProvider>
-);
+function Page() {
+  const { page } = useT();
+  if (page === "404") return <NotFound />;
+  return (
+    <>
+      <Navigation />
+      <main id="main" tabIndex={-1}>
+        <HeroSection />
+        <ProjectsSection />
+        <AboutSection />
+        <SkillsSection />
+        <ContactSection />
+      </main>
+      <Footer />
+      <CookieConsent />
+    </>
+  );
+}
 
-export default App;
+export default function App({ route }: { route: Route }) {
+  // Le script d'index.html attend ce signal pour garder les animations.
+  useEffect(() => {
+    window.dispatchEvent(new Event("app-ready"));
+  }, []);
+  return (
+    <CrashGuard>
+      <LanguageProvider initial={route}>
+        <Page />
+      </LanguageProvider>
+    </CrashGuard>
+  );
+}

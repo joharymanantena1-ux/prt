@@ -1,61 +1,108 @@
-import { useRef, useState, type FormEvent } from "react";
-import { ArrowUpRight, ArrowRight } from "lucide-react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { CircleAlert } from "lucide-react";
 import { useT } from "@/i18n";
-import Reveal from "@/components/motion/Reveal";
-import Lines from "@/components/motion/Lines";
+import { EMAIL, GITHUB, LINKEDIN, PHONE, PHONE_TEL } from "@/contact";
+import { useMagnetic, useSeen } from "@/motion/hooks";
 
 /* Un peu plus que le délai du serveur (20 s, api/contact.mjs) : le visiteur lit
    sa réponse plutôt qu'une coupure. */
 const TIMEOUT_MS = 25_000;
 
-type State = "idle" | "loading" | "success" | "error";
-type ErrorKey =
-  | "errorMsg"
-  | "errorNetwork"
-  | "errorTimeout"
-  | "errorEmail"
-  | "errorMissing"
-  | "errorTooLong"
-  | "errorLimit";
+const FIELDS = ["name", "email", "message", "consent"] as const;
+type Field = (typeof FIELDS)[number];
+type Errors = Partial<Record<Field, true>>;
+/** Verdict de l'envoi : une clé de `t.contact.errors`, ou le succès. */
+type Verdict =
+  | "missing_fields"
+  | "too_long"
+  | "rate_limited"
+  | "timeout"
+  | "network"
+  | "generic"
+  | "success";
+type State = "idle" | "loading" | Verdict;
+const REASONS = ["missing_fields", "too_long", "rate_limited", "timeout"];
 
-const ERROR_BY_REASON: Record<string, ErrorKey> = {
-  bad_email: "errorEmail",
-  missing_fields: "errorMissing",
-  too_long: "errorTooLong",
-  rate_limited: "errorLimit",
-  timeout: "errorTimeout",
-};
+/* Même règle que le serveur : une adresse avec un domaine complet. */
+const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const EMAIL =
-  import.meta.env.VITE_CONTACT_EMAIL ?? "andrianmanantena@gmail.com";
-const PHONE_RAW = import.meta.env.VITE_CONTACT_PHONE ?? "+261 38 46 090 25";
+function Copy() {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <>
+      <button
+        type="button"
+        className="text-link needs-js"
+        onClick={() =>
+          navigator.clipboard?.writeText(EMAIL).then(
+            () => setCopied(true),
+            // Copie refusée par le navigateur : l'adresse reste à l'écran.
+            () => undefined,
+          )
+        }
+      >
+        {copied ? t.contact.copied : t.contact.copy}
+      </button>
+      <span className="sr-only" role="status">
+        {copied ? t.contact.copied : ""}
+      </span>
+    </>
+  );
+}
 
-/* La variable d'env arrive parfois sans espaces (+261384609025) : on regroupe
-   les chiffres pour l'affichage, le lien tel: garde la forme brute. */
-const PHONE_TEL = PHONE_RAW.replace(/[^\d+]/g, "");
-const groups = PHONE_TEL.match(/^\+261(\d{2})(\d{2})(\d{3})(\d{2})$/);
-const PHONE = groups ? `+261 ${groups.slice(1).join(" ")}` : PHONE_RAW;
+function Fault({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <p id={id} className="fault">
+      <CircleAlert size={18} aria-hidden="true" />
+      {children}
+    </p>
+  );
+}
 
-export default function ContactSection() {
-  const { t, lang } = useT();
+function ContactForm() {
+  const { t } = useT();
+  const id = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<State>("idle");
-  const [error, setError] = useState<ErrorKey>("errorMsg");
-  const emailRef = useRef<HTMLInputElement>(null);
-  const emailRefused = state === "error" && error === "errorEmail";
+  const [errors, setErrors] = useState<Errors>({});
+  useMagnetic(button);
 
-  function fail(key: ErrorKey) {
-    setError(key);
-    setState("error");
-    if (key === "errorEmail") emailRef.current?.focus();
-  }
+  const show = (found: Errors) => {
+    setErrors(found);
+    const first = FIELDS.find((field) => found[field]);
+    if (first)
+      form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+    return Boolean(first);
+  };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    if (state === "loading" || data.get("consent") !== "on") return;
-    setState("loading");
+    if (state === "loading") return;
+    const data = new FormData(event.currentTarget);
+    const text = (key: string) => String(data.get(key) ?? "").trim();
+    const found: Errors = {};
+    if (!text("name")) found.name = true;
+    if (!EMAIL_RULE.test(text("email"))) found.email = true;
+    if (!text("message")) found.message = true;
+    if (!data.get("consent")) found.consent = true;
+    setState("idle");
+    if (show(found)) return;
 
+    setState("loading");
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
@@ -64,9 +111,9 @@ export default function ContactSection() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           Object.fromEntries(
-            ["name", "email", "subject", "message", "hp_ref"].map((key) => [
+            ["name", "email", "message", "hp_ref"].map((key) => [
               key,
-              data.get(key),
+              text(key),
             ]),
           ),
         ),
@@ -76,187 +123,162 @@ export default function ContactSection() {
         if (controller.signal.aborted) throw reason;
         return null;
       });
-      if (!response.ok || result?.result !== "success") {
-        fail(ERROR_BY_REASON[result?.reason] ?? "errorMsg");
-        return;
-      }
-      setState("success");
-      form.reset();
+      if (response.ok && result?.result === "success") {
+        setState("success");
+        form.current?.reset();
+      } else if (result?.reason === "bad_email") {
+        setState("idle");
+        show({ email: true });
+      } else
+        setState(REASONS.includes(result?.reason) ? result.reason : "generic");
     } catch {
-      fail(controller.signal.aborted ? "errorTimeout" : "errorNetwork");
+      setState(controller.signal.aborted ? "timeout" : "network");
     } finally {
       window.clearTimeout(timer);
     }
   }
+
+  /* Attributs communs, avec le lien vers le message d'erreur du champ. */
+  const field = (name: Field) => ({
+    id: `${id}-${name}`,
+    name,
+    required: true,
+    "aria-invalid": errors[name] || undefined,
+    "aria-describedby": errors[name] ? `${id}-${name}-fault` : undefined,
+  });
+  const fault = (name: Field) =>
+    errors[name] && (
+      <Fault id={`${id}-${name}-fault`}>{t.contact.errors[name]}</Fault>
+    );
+  const failed = state !== "idle" && state !== "loading" && state !== "success";
+
   return (
-    <section
-      id="contact"
-      className="contact-section shell section-space"
-      aria-labelledby="contact-title"
+    <form
+      ref={form}
+      className="contact-form needs-js"
+      aria-label={t.contact.form}
+      noValidate
+      onSubmit={submit}
+      /* Écrire de nouveau efface l'erreur du champ et le verdict précédent. */
+      onInput={(event) => {
+        const { name } = event.target as HTMLInputElement;
+        if (errors[name as Field])
+          setErrors(({ [name as Field]: _, ...rest }) => rest);
+        if (state !== "loading") setState("idle");
+      }}
     >
-      <Reveal at={15}>
-        <p className="eyebrow section-kicker">
-          05 /{" "}
-          {lang === "fr"
-            ? "La suite commence ici"
-            : "The next chapter starts here"}
-        </p>
-        <a className="contact-invitation" href={`mailto:${EMAIL}`}>
-          <h2 id="contact-title">
-            <Lines
-              lines={
-                lang === "fr"
-                  ? [
-                      "Et si on",
-                      <span key="accent" className="title-accent">
-                        construisait
-                      </span>,
-                      "la suite ?",
-                    ]
-                  : [
-                      "Let’s build",
-                      <span key="accent" className="title-accent">
-                        what comes
-                      </span>,
-                      "next.",
-                    ]
-              }
-            />
-          </h2>
-          <ArrowUpRight
-            className="contact-arrow"
-            strokeWidth={1}
-            aria-hidden="true"
-          />
-        </a>
-        <div className="contact-bottom">
-          <div>
-            <p className="contact-description">
-              {lang === "fr"
-                ? "Une équipe à rejoindre, un produit à faire évoluer ou une idée à concrétiser. Parlons-en."
-                : "A team to join, a product to evolve or an idea to bring to life. Let’s talk."}
-            </p>
-            <a href={`mailto:${EMAIL}`} className="contact-email">
-              {EMAIL}
-              <ArrowUpRight size={20} />
-            </a>
-          </div>
-          <div className="contact-socials">
-            <a
-              href="https://github.com/joharymanantena1-ux"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              GitHub
-              <ArrowUpRight size={16} />
-            </a>
-            <a
-              href="https://www.linkedin.com/in/johary-andrianjafinoro-73b29b3a3"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              LinkedIn
-              <ArrowUpRight size={16} />
-            </a>
-            <a href={`tel:${PHONE_TEL}`}>
-              {PHONE}
-              <ArrowUpRight size={16} />
-            </a>
-            <span className="eyebrow">Antananarivo · Madagascar</span>
-          </div>
-        </div>
-      </Reveal>
-      <details className="contact-form-details">
-        <summary>
-          {lang === "fr"
-            ? "Vous préférez un formulaire ?"
-            : "Prefer a contact form?"}
-        </summary>
-        <form
-          onSubmit={submit}
-          /* Écrire de nouveau efface le verdict du message précédent. */
-          onInput={() => {
-            if (state === "success" || state === "error") setState("idle");
-          }}
-          className="contact-form"
+      <p className="contact-required">{t.contact.required}</p>
+      <div className="field">
+        <label htmlFor={`${id}-name`}>{t.contact.name}</label>
+        <input {...field("name")} autoComplete="name" maxLength={120} />
+        {fault("name")}
+      </div>
+      <div className="field">
+        <label htmlFor={`${id}-email`}>{t.contact.email}</label>
+        <input
+          {...field("email")}
+          type="email"
+          autoComplete="email"
+          maxLength={254}
+        />
+        {fault("email")}
+      </div>
+      <div className="field is-wide">
+        <label htmlFor={`${id}-message`}>
+          {t.contact.message}{" "}
+          <span className="hint">{t.contact.messageHint}</span>
+        </label>
+        <textarea {...field("message")} rows={3} maxLength={10000} />
+        {fault("message")}
+      </div>
+      <div className="trap" aria-hidden="true">
+        <label>
+          Leave this field empty
+          <input name="hp_ref" tabIndex={-1} autoComplete="off" />
+        </label>
+      </div>
+      <div className="field is-wide">
+        <label className="consent">
+          <input {...field("consent")} type="checkbox" />
+          <span>{t.contact.consent}</span>
+        </label>
+        {fault("consent")}
+      </div>
+      <div className="contact-send is-wide">
+        <button
+          ref={button}
+          className="button is-forest"
+          /* Pas `disabled` : le bouton perdrait le focus clavier. */
+          aria-disabled={state === "loading"}
         >
-          <div className="form-grid">
-            <label>
-              {t("contact.name")}
-              <input
-                name="name"
-                autoComplete="name"
-                required
-                maxLength={120}
-                placeholder={t("contact.namePh")}
-              />
-            </label>
-            <label>
-              {t("contact.email")}
-              <input
-                ref={emailRef}
-                aria-invalid={emailRefused || undefined}
-                aria-describedby={emailRefused ? "contact-verdict" : undefined}
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                maxLength={254}
-                placeholder={t("contact.emailPh")}
-              />
-            </label>
-          </div>
-          <label>
-            {t("contact.subject")}
-            <input
-              name="subject"
-              required
-              maxLength={200}
-              placeholder={t("contact.subjectPh")}
-            />
-          </label>
-          <label>
-            {t("contact.message")}
-            <textarea
-              name="message"
-              required
-              rows={4}
-              maxLength={10000}
-              placeholder={t("contact.messagePh")}
-            />
-          </label>
-          <div className="honeypot" aria-hidden="true">
-            <label>
-              Leave this field empty
-              <input name="hp_ref" tabIndex={-1} autoComplete="off" />
-            </label>
-          </div>
-          <label className="consent-checkbox">
-            <input name="consent" type="checkbox" required />
-            {t("contact.consent")}
-          </label>
-          <div className="form-submit">
-            <button
-              className="button-primary"
-              /* Pas `disabled` : le bouton perdrait le focus clavier. */
-              aria-disabled={state === "loading"}
-            >
-              {state === "loading" ? t("contact.sending") : t("contact.send")}
-              <ArrowRight size={18} />
-            </button>
-            <p
-              id="contact-verdict"
-              role={state === "error" ? "alert" : "status"}
-            >
-              {state === "success"
-                ? t("contact.successMsg")
-                : state === "error"
-                  ? t(`contact.${error}`)
-                  : ""}
+          <span>
+            {state === "loading" ? t.contact.sending : t.contact.send}
+          </span>
+        </button>
+        <div role="status" className="verdict">
+          {state === "success" && t.contact.success}
+        </div>
+        <div role="alert" className="verdict">
+          {failed && (
+            <>
+              <CircleAlert size={18} aria-hidden="true" />
+              {t.contact.errors[state]}
+            </>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+}
+
+export default function ContactSection() {
+  const { t } = useT();
+  const step = useRef<HTMLDivElement>(null);
+  useSeen(step);
+  const external = { target: "_blank", rel: "noopener noreferrer" };
+  return (
+    <>
+      {/* Le premier bloc citron, qui glisse avant la section inversée. */}
+      <div ref={step} className="contact-step" aria-hidden="true">
+        <i />
+      </div>
+      <section id="contact" className="contact" aria-labelledby="contact-title">
+        <h2 id="contact-title" tabIndex={-1}>
+          {t.contact.title}
+        </h2>
+        <div className="grid">
+          <div className="contact-direct">
+            <p className="contact-line">{t.contact.line}</p>
+            <p>
+              <a className="contact-mail" href={`mailto:${EMAIL}`}>
+                {EMAIL}
+              </a>
+              <Copy />
             </p>
+            <ul>
+              <li>
+                <a className="text-link" href={LINKEDIN} {...external}>
+                  LinkedIn
+                  <span className="sr-only"> ({t.projects.newTab})</span>
+                </a>
+              </li>
+              <li>
+                <a className="text-link" href={GITHUB} {...external}>
+                  GitHub
+                  <span className="sr-only"> ({t.projects.newTab})</span>
+                </a>
+              </li>
+              <li>
+                <a className="text-link" href={`tel:${PHONE_TEL}`}>
+                  <span className="sr-only">{t.contact.phone} </span>
+                  {PHONE}
+                </a>
+              </li>
+            </ul>
           </div>
-        </form>
-      </details>
-    </section>
+          <ContactForm />
+        </div>
+      </section>
+    </>
   );
 }

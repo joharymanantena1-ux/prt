@@ -1,36 +1,63 @@
-import Reveal from "@/components/motion/Reveal";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import { useT } from "@/i18n";
-import Lines from "@/components/motion/Lines";
-import TechMarquee from "@/components/TechMarquee";
+import { technologies } from "@/data/projects";
 
+const Names = ({ copy = false }: { copy?: boolean }) => (
+  <ul aria-hidden={copy || undefined}>
+    {technologies.map((name) => (
+      <li key={name}>{name}</li>
+    ))}
+  </ul>
+);
+
+/** Bandeau lent en CSS. La liste est doublée pour boucler sans saut. Pause au
+ *  survol, au focus, avec le bouton, et hors de l'écran. */
 export default function SkillsSection() {
-  const { lang } = useT();
+  const { t } = useT();
+  const band = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    const el = band.current;
+    if (!el || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver((entries) => {
+      el.toggleAttribute(
+        "data-offscreen",
+        !entries[entries.length - 1].isIntersecting,
+      );
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <section
-      id="competences"
-      className="skills-section shell section-space"
-      aria-labelledby="skills-title"
-    >
-      <Reveal className="section-heading" at={15}>
-        <div>
-          <p className="eyebrow section-kicker">03 / Expertise</p>
-          <h2 id="skills-title">
-            <Lines
-              lines={
-                lang === "fr"
-                  ? ["La bonne stack.", "Pour le bon usage."]
-                  : ["The right stack.", "For the right job."]
-              }
-            />
-          </h2>
+    <section id="competences" className="skills" aria-labelledby="skills-title">
+      <h2 id="skills-title" tabIndex={-1}>
+        {t.skills.title}
+      </h2>
+      <div
+        ref={band}
+        className="band"
+        role="group"
+        aria-label={t.skills.label}
+        data-paused={paused || undefined}
+      >
+        <div className="band-track">
+          <Names />
+          <Names copy />
         </div>
-        <p>
-          {lang === "fr"
-            ? "Un socle full-stack, enrichi sur le terrain. Chaque outil est relié à un usage concret."
-            : "A full-stack foundation, strengthened in practice. Every tool connects to a real use case."}
-        </p>
-      </Reveal>
-      <TechMarquee />
+        <button
+          type="button"
+          className="band-toggle"
+          aria-label={paused ? t.skills.play : t.skills.pause}
+          onClick={() => setPaused(!paused)}
+        >
+          {paused ? (
+            <Play size={20} aria-hidden="true" />
+          ) : (
+            <Pause size={20} aria-hidden="true" />
+          )}
+        </button>
+      </div>
     </section>
   );
 }

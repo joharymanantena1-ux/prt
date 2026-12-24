@@ -21,8 +21,8 @@ const OUT = path.join(SRC, "logos");
 
 // `light` : la marque est claire sur fond sombre (on garde la luminance).
 // Sinon la marque est sombre sur fond clair et on inverse — ce qui traduit
-// fidèlement les logos « bloc de couleur + typo en réserve » (Paul Beuscher,
-// ERPNext) en bloc plein à typo évidée.
+// fidèlement les logos « bloc de couleur + typo en réserve » (Paul Beuscher)
+// en bloc plein à typo évidée.
 const LOGOS = [
   // `scale` réduit les marques carrées : à hauteur égale, un carré pèse plus
   // qu'un logotype large.
@@ -39,15 +39,6 @@ const LOGOS = [
   { file: "fingerinthenose.png", out: "finger-in-the-nose", light: true },
   { file: "konecta.png", out: "konecta", light: false },
   { file: "OTA.avif", out: "ota", light: true, scale: 0.82 },
-  { file: "daybyday.png", out: "daybyday", light: false },
-  // « E » blanc sur aplat bleu (lum 128) : on ne garde que le E.
-  {
-    file: "erpnext_official_logo.jpeg",
-    out: "erpnext",
-    light: true,
-    threshold: 185,
-    scale: 0.8,
-  },
   // « odoo » blanc sur aplat violet (lum 94).
   { file: "odoo.svg", out: "odoo", light: true, threshold: 175, scale: 0.9 },
   // Marques du suivi Paid Media : logos officiels vectoriels, sur fond
