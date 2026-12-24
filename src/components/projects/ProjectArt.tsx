@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import type { Lang } from "@/i18n/routes";
 import type { Project } from "@/data/projects";
 import { CROP, PLANES, shotPath } from "@/components/projects/shots";
@@ -11,10 +11,9 @@ import konecta from "@/assets/logos/konecta.png";
  * bougent à des vitesses différentes. Ce ne sont pas des captures : aucun
  * chiffre, aucune donnée, et la mention « Illustration » est toujours à côté.
  *
- * Classes (index.css) : `a-…` couleurs, `pop` se place, `fill` se remplit, une
- * seule fois. `--d` est le retard.
+ * Un dessin a un fond, qui ne bouge jamais, et des détails posés par-dessus
+ * (`details`), les seuls à s'animer (index.css).
  */
-const late = (d: number) => ({ "--d": `${d.toFixed(3)}s` }) as CSSProperties;
 
 const Bar = ({
   x,
@@ -242,11 +241,7 @@ const beauty = {
               height="112"
               rx="4"
             />
-            <g transform={`translate(${x + 60} ${y + 94})`}>
-              <g className="pop" style={late(0.04 + i * 0.03)}>
-                {product}
-              </g>
-            </g>
+            <g transform={`translate(${x + 60} ${y + 94})`}>{product}</g>
             <Word x={x} y={y + 128}>
               {SHOP[lang].items[i]}
             </Word>
@@ -278,35 +273,41 @@ const beauty = {
         rx="8"
       />
       <circle className="a-mid" cx="524" cy="204" r="48" />
-      <g transform="translate(524 254) scale(1.45)">
-        <g className="pop" style={late(0.16)}>
-          {LIPSTICK}
-        </g>
-      </g>
       <Word x={466} y={293} size={12} k="is-light">
         {SHOP[lang].hero}
       </Word>
       {["a-paper", "a-soft", "a-leaf", "a-case"].map((k, i) => (
-        <g key={k} className="pop" style={late(0.23 + i * 0.025)}>
+        <g key={k}>
           <circle className={k} cx={474 + i * 24} cy="311" r="8" />
           {!i && <circle className="a-ring" cx="474" cy="311" r="11" />}
         </g>
       ))}
-      <rect
-        className="a-paper"
-        x="466"
-        y="332"
-        width="116"
-        height="30"
-        rx="4"
-      />
-      <Word x={524} y={351} size={11} anchor="middle">
-        {SHOP[lang].add}
-      </Word>
       <Bar x={466} y={378} w={92} k="a-leaf" />
       <Bar x={466} y={391} w={64} k="a-leaf" />
     </Phone>
   ),
+  details: {
+    front: (lang: Lang) => (
+      <>
+        <g transform="translate(524 254) scale(1.45)">
+          <g className="a-lift">{LIPSTICK}</g>
+        </g>
+        <g className="a-press">
+          <rect
+            className="a-paper"
+            x="466"
+            y="332"
+            width="116"
+            height="30"
+            rx="4"
+          />
+          <Word x={524} y={351} size={11} anchor="middle">
+            {SHOP[lang].add}
+          </Word>
+        </g>
+      </>
+    ),
+  },
 };
 
 const SCHOOL = {
@@ -338,7 +339,7 @@ const LEVELS = [
   [0.76, 0.66, 0.84],
 ];
 
-/* Levitation : les notes se remplissent, le bulletin suit, puis le SMS part. */
+/* Levitation : les notes et le bulletin. Il se signe, puis le SMS part. */
 const edu = {
   back: (id: string, lang: Lang) => {
     const t = SCHOOL[lang];
@@ -396,9 +397,8 @@ const edu = {
             </g>
           );
         })}
-        {/* Une colonne se remplit d'un geste : une animation, et non six. */}
         {t.subjects.map((word, c) => (
-          <g key={word} className="fill" style={late(0.04 + c * 0.1)}>
+          <g key={word}>
             {LEVELS.map((row, r) => (
               <Bar
                 key={r}
@@ -433,44 +433,52 @@ const edu = {
               <Bar x={526} y={218 + i * 32} w={54} h={8} k="a-mid" />
             </g>
           ))}
-          <g className="fill" style={late(0.26)}>
-            {[44, 32, 39, 47, 35].map((w, i) => (
-              <Bar key={i} x={526} y={218 + i * 32} w={w} h={8} k="a-paper" />
-            ))}
-          </g>
+          {[44, 32, 39, 47, 35].map((w, i) => (
+            <Bar key={i} x={526} y={218 + i * 32} w={w} h={8} k="a-paper" />
+          ))}
+        </Device>
+      </>
+    );
+  },
+  details: {
+    front: (lang: Lang) => {
+      const t = SCHOOL[lang];
+      return (
+        <>
           <path
             className="a-sign"
             d="M520 394c8-16 14-14 12-4s10 2 14-6 8 8 20-2"
+            pathLength={1}
           />
-        </Device>
-        <g className="art-note pop" style={late(0.38)}>
-          <rect
-            className="a-case"
-            x="372"
-            y="14"
-            width="240"
-            height="54"
-            rx="27"
-          />
-          <rect
-            className="a-bg"
-            x="374"
-            y="16"
-            width="236"
-            height="50"
-            rx="25"
-          />
-          <circle className="a-hi" cx="400" cy="41" r="15" />
-          <path className="a-tick" d="M393 41l5 5 9-10" />
-          <Word x={424} y={38} size={12.5} k="is-light">
-            {t.sent}
-          </Word>
-          <Word x={424} y={54} k="is-quiet">
-            {t.by}
-          </Word>
-        </g>
-      </>
-    );
+          <g className="art-note">
+            <rect
+              className="a-case"
+              x="372"
+              y="14"
+              width="240"
+              height="54"
+              rx="27"
+            />
+            <rect
+              className="a-bg"
+              x="374"
+              y="16"
+              width="236"
+              height="50"
+              rx="25"
+            />
+            <circle className="a-hi" cx="400" cy="41" r="15" />
+            <path className="a-tick" d="M393 41l5 5 9-10" />
+            <Word x={424} y={38} size={12.5} k="is-light">
+              {t.sent}
+            </Word>
+            <Word x={424} y={54} k="is-quiet">
+              {t.by}
+            </Word>
+          </g>
+        </>
+      );
+    },
   },
 };
 
@@ -492,7 +500,7 @@ const TRIP = {
 };
 const ROUTE = "M206 356V288H292V204H376V124H424";
 
-/* Konecta : le trajet se trace, la navette le suit, le chauffeur le voit. */
+/* Konecta : le trajet et sa liste. La navette avance dessus. */
 const transport = {
   back: (id: string, lang: Lang) => {
     const t = TRIP[lang];
@@ -538,32 +546,15 @@ const transport = {
             rx="3"
           />
         ))}
-        <path className="a-route" d={ROUTE} pathLength={1} />
+        <path className="a-route" d={ROUTE} />
         {[
           [206, 356],
           [292, 288],
           [376, 204],
           [424, 124],
-        ].map(([cx, cy], i) => (
-          <g key={cx} className="pop" style={late(0.07 + i * 0.145)}>
-            <circle className="a-stop" cx={cx} cy={cy} r="8" />
-          </g>
+        ].map(([cx, cy]) => (
+          <circle key={cx} className="a-stop" cx={cx} cy={cy} r="8" />
         ))}
-        {/* La navette, posée sur l'avant-dernier tronçon. */}
-        <g transform="translate(376 156)">
-          <g className="a-shuttle">
-            <circle className="a-hi" r="16" />
-            <rect
-              className="a-bg"
-              x="-6"
-              y="-9"
-              width="12"
-              height="17"
-              rx="2.5"
-            />
-            <path className="a-hi" d="M-4-6H4V-1H-4Z" />
-          </g>
-        </g>
         <rect className="a-paper" x="40" y="58" width="136" height="390" />
         <path className="a-hair" d="M176 58V448" />
         <Word x={56} y={92} size={18} k="is-title">
@@ -637,7 +628,7 @@ const transport = {
         </Word>
         <path className="a-hair is-dark" d="M472 260V350" />
         {t.stops.map((word, i) => (
-          <g key={i} className="pop" style={late(0.1 + i * 0.145)}>
+          <g key={i}>
             <circle
               className={i < 2 ? "a-paper" : "a-case"}
               cx="472"
@@ -664,9 +655,49 @@ const transport = {
       </Phone>
     );
   },
+  details: {
+    /* Arrivée sur l'avant-dernier tronçon. */
+    back: () => (
+      <g transform="translate(376 156)">
+        <g className="a-shuttle">
+          <circle className="a-hi" r="16" />
+          <rect
+            className="a-bg"
+            x="-6"
+            y="-9"
+            width="12"
+            height="17"
+            rx="2.5"
+          />
+          <path className="a-hi" d="M-4-6H4V-1H-4Z" />
+        </g>
+      </g>
+    ),
+  },
 };
 
-const DRAWINGS = { beautybay: beauty, levitation: edu, konecta: transport };
+type Drawing = Record<
+  (typeof PLANES)[number],
+  (id: string, lang: Lang) => ReactNode
+> & {
+  details: Partial<Record<(typeof PLANES)[number], (lang: Lang) => ReactNode>>;
+};
+const DRAWINGS: Record<Project["key"], Drawing> = {
+  beautybay: beauty,
+  levitation: edu,
+  konecta: transport,
+};
+
+const Layer = ({ name, children }: { name: string; children: ReactNode }) => (
+  <svg
+    className={name}
+    viewBox="0 0 640 400"
+    preserveAspectRatio="xMidYMax meet"
+    focusable="false"
+  >
+    {children}
+  </svg>
+);
 
 /** Image d'un plan, avant ou après son animation. Affichée par index.css. */
 /* `sync` : une image décodée à part serait d'abord peinte vide, et la carte ne
@@ -684,7 +715,9 @@ const Shot = ({
   </picture>
 );
 
-/** `shots` ajoute les images des dessins, pour la galerie en mouvement. */
+/** `shots` remplace le fond par son image, pour la galerie en mouvement. Les
+ *  détails restent dessinés par-dessus, avec ou sans elle : aucun échange quand
+ *  ils s'animent. */
 export default function ProjectArt({
   kind,
   lang,
@@ -701,18 +734,15 @@ export default function ProjectArt({
     <>
       {PLANES.map((plane) => (
         <div key={plane} className={`plane is-${plane}`} aria-hidden="true">
-          <svg
-            viewBox="0 0 640 400"
-            preserveAspectRatio="xMidYMax meet"
-            focusable="false"
-          >
-            {drawing[plane](id, lang)}
-          </svg>
+          <Layer name="art-base">{drawing[plane](id, lang)}</Layer>
           {shots && (
             <Shot
               src={shotPath(kind, lang, plane)}
               size={{ width: CROP[plane].width, height: CROP[plane].height }}
             />
+          )}
+          {drawing.details[plane] && (
+            <Layer name="art-details">{drawing.details[plane](lang)}</Layer>
           )}
         </div>
       ))}

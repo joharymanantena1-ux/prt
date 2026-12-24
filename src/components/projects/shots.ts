@@ -1,9 +1,9 @@
 import type { Lang } from "@/i18n/routes";
 import type { Project } from "@/data/projects";
 
-/* Images des dessins terminés (scripts/generate-project-shots.mjs), une par
-   plan. La carte les montre toujours, sauf pendant que son dessin s'anime : le
-   navigateur n'a plus que des calques à déplacer. */
+/* Images du fond des dessins (scripts/generate-project-shots.mjs), une par plan.
+   La carte les montre toujours, et les détails qui s'animent sont dessinés
+   par-dessus : le navigateur n'a presque que des calques à déplacer. */
 export const PLANES = ["back", "front"] as const;
 
 /** Partie utile de chaque plan dans le dessin de 640×400 : rien de vide à

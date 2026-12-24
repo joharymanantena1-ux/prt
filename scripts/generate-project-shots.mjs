@@ -1,6 +1,6 @@
 /**
- * Images des dessins des projets, public/images/projects/ : chaque plan, dessin
- * terminé, en français et en anglais. Rendues par le navigateur
+ * Images des dessins des projets, public/images/projects/ : le fond de chaque
+ * plan, sans ses détails animés, en français et en anglais. Rendues par le navigateur
  * depuis ProjectArt.tsx, avec les polices du site.
  *
  * Usage : node scripts/generate-project-shots.mjs, à relancer si un dessin, une
@@ -39,13 +39,13 @@ for (const [lang, url] of Object.entries(pages)) {
   });
   await page.addInitScript(() => sessionStorage.setItem("jm-intro", "1"));
   await page.goto(`http://127.0.0.1:8123${url}`);
-  await page.waitForSelector(".project .plane svg");
+  await page.waitForSelector(".project .art-base");
   await page.evaluate(async () => {
     await document.fonts.ready;
     /* Les dessins sortent de la page, qui disparaît : un identifiant en double
        casserait leurs découpes. */
     window.drawings = {};
-    for (const svg of document.querySelectorAll(".project .plane svg")) {
+    for (const svg of document.querySelectorAll(".project .art-base")) {
       const project = svg.closest(".project").className.match(/is-(\w+)/)[1];
       const plane = svg.parentElement.className.match(/is-(\w+)/)[1];
       window.drawings[`${project}-${plane}`] = svg;

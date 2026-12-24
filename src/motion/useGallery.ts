@@ -38,12 +38,8 @@ const toRun = (at: number) => {
 /* L'inclinaison de chaque carte dans la pile, en degrés. */
 const FAN = [-5, 1, 7];
 
-/* Durée du plus long dessin, retards compris (index.css). */
-const PLAY = 880;
-/* Images laissées au SVG pour être peint, et délai après lequel on renonce à
-   l'animer : la carte garde son image. */
-const PAINT = 3;
-const READY = 300;
+/* Au-delà, tous les détails d'un dessin ont fini de s'animer (index.css). */
+const PLAY = 1250;
 /* Une carte est arrivée quand il lui reste moins que ça à parcourir. */
 const NEAR = 0.06;
 
@@ -77,12 +73,25 @@ export function useShots(root: RefObject<HTMLElement>, lang: string) {
     if (!wanted || !el) return;
     let current = true;
     const images = [...el.querySelectorAll<HTMLImageElement>(".shot img")];
+    /* L'image et le dessin ne sont pas lissés pareil : l'échange attend que la
+       galerie soit hors de l'écran, ou qu'elle bouge. */
+    const swap = () => {
+      if (current) el.setAttribute("data-shots", "");
+    };
+    const ready = () => {
+      // La section attend sous le hero : c'est son plan qui dit ce qui se voit.
+      const plane = el.querySelector(".gallery-plane")!;
+      const { top, bottom } = plane.getBoundingClientRect();
+      if (bottom < 0 || top > window.innerHeight) swap();
+      else window.addEventListener("scroll", swap, { once: true });
+    };
     Promise.all(images.map((image) => image.decode())).then(
-      () => current && el.setAttribute("data-shots", ""),
+      () => current && ready(),
       () => undefined,
     );
     return () => {
       current = false;
+      window.removeEventListener("scroll", swap);
       el.removeAttribute("data-shots");
     };
   }, [root, wanted, lang]);
@@ -269,56 +278,20 @@ export function useGallery(
       mark(now);
     };
 
-    /* Le dessin s'anime une fois, dès que sa carte arrive au centre, même si la
-       page défile encore. L'image complète reste dessous jusqu'à ce que le SVG
-       soit peint, et revient dès qu'il a fini. */
-    let playing = -1;
-    let wait = 0;
-    let frames = 0;
-    let asked = 0;
-    let coming: HTMLElement[] = [];
-    const paint = () => {
-      if (frames++ < PAINT) return true;
-      const ready = performance.now() - asked < READY;
-      for (const { dataset } of coming) {
-        delete dataset.mount;
-        if (ready) dataset.live = "";
-      }
-      coming = [];
-      if (playing < 0) return false;
-      if (ready) wait = window.setTimeout(end, PLAY);
-      else playing = -1;
-      return false;
-    };
-    const mount = (projects: HTMLElement[]) => {
-      for (const { dataset } of projects) {
-        dataset.seen = "";
-        if (!isLight()) dataset.mount = "";
-      }
-      if (isLight()) return false;
-      coming = projects;
-      frames = 0;
-      asked = performance.now();
-      onFrame(paint);
-      return true;
-    };
-    const end = () => {
-      window.clearTimeout(wait);
-      stop(paint);
-      coming.forEach((project) => project.removeAttribute("data-mount"));
-      coming = [];
-      items[playing]?.project.removeAttribute("data-live");
-      playing = -1;
+    /* Les détails du dessin s'animent une fois, dès que sa carte arrive au centre,
+       même si la page défile encore. Repartir ne les coupe pas : un détail qui
+       saute à sa place clignoterait. */
+    const live = ({ dataset }: HTMLElement) => {
+      dataset.seen = "";
+      if (isLight()) return;
+      dataset.live = "";
+      window.setTimeout(() => delete dataset.live, PLAY);
     };
     const play = () => {
       const index = Math.round(now);
-      const arrived = goal === index && Math.abs(now - index) < NEAR;
-      // Repartir termine le dessin : jamais de SVG qui s'anime en glissant.
-      if (playing >= 0 && !(arrived && playing === index)) end();
-      if (!arrived || open < 0.9) return;
       const { project } = items[index];
-      if ("seen" in project.dataset) return;
-      if (mount([project])) playing = index;
+      if (goal !== index || Math.abs(now - index) >= NEAR || open < 0.9) return;
+      if (!("seen" in project.dataset)) live(project);
     };
     const read = () => {
       const run = (scrolled - top) / screen;
@@ -341,7 +314,6 @@ export function useGallery(
       if (direct || Math.abs(openGoal - open) < 0.0004) open = openGoal;
       draw();
       if (near) play();
-      else end();
       if (now !== goal || open !== openGoal) return true;
       time = 0;
       return false;
@@ -358,6 +330,7 @@ export function useGallery(
     /* Au doigt, un dessin attend que la page se pose, mais jamais longtemps. */
     const inSight = new Set<HTMLElement>();
     let latest = 0;
+    let wait = 0;
     const settle = () => {
       if (stage.matches || !motion.matches) return;
       window.clearTimeout(wait);
@@ -372,7 +345,7 @@ export function useGallery(
       wait = window.setTimeout(
         () => {
           latest = 0;
-          mount(unseen());
+          unseen().forEach(live);
         },
         Math.max(0, Math.min(140, latest - time)),
       );
@@ -549,7 +522,7 @@ export function useGallery(
     return () => {
       stop(glide);
       stop(follow);
-      end();
+      window.clearTimeout(wait);
       size.disconnect();
       sight.disconnect();
       press.forEach((off) => off());

@@ -704,6 +704,8 @@ dialog::backdrop {
   height: 100%;
 }
 .plane svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
@@ -1037,8 +1039,7 @@ dialog::backdrop {
     & .project-rest {
       will-change: opacity;
     }
-    /* L'image du dessin terminé tient sa place. Le SVG vient par-dessus
-       (data-mount), et elle ne s'efface qu'une fois le SVG peint (data-live).
+    /* L'image du fond prend sa place, et la garde.
        Cadrages : CROP, dans components/projects/shots.ts. */
     & .shot {
       --art: min(var(--wide), var(--high) * 1.6);
@@ -1061,14 +1062,11 @@ dialog::backdrop {
       --w: 248;
     }
     & .gallery[data-shots] {
-      & .project:not([data-mount], [data-live]) .plane svg {
+      & .art-base {
         display: none;
       }
       & .shot {
         display: block;
-      }
-      & .project[data-live] .shot {
-        visibility: hidden;
       }
     }
     & .project-text {
@@ -1180,6 +1178,9 @@ dialog::backdrop {
 .a-sign {
   stroke: var(--text);
 }
+.a-sign {
+  stroke-dasharray: 1 1.2;
+}
 .a-hair {
   stroke: color-mix(in srgb, var(--muted) 60%, var(--text));
   stroke-width: 1;
@@ -1204,13 +1205,11 @@ dialog::backdrop {
 }
 .a-route {
   stroke-width: 6;
-  stroke-dasharray: 1;
   stroke-linejoin: round;
 }
 .a-route.is-still {
   stroke: var(--text);
   stroke-width: 3;
-  stroke-dasharray: none;
 }
 .a-stop {
   fill: var(--text);
@@ -2002,31 +2001,42 @@ dialog::backdrop {
       trace 0.72s cubic-bezier(0.6, 0, 0.3, 1) backwards,
       vanish 0.24s 0.66s both;
   }
-  /* Le dessin s'anime une fois, quand sa carte arrive au centre. Hors de
-     data-live, il est toujours complet : une carte n'est jamais vide. */
-  .js .project .pop,
-  .js .project .fill {
-    transform-box: fill-box;
-  }
-  .js .project .fill {
-    transform-origin: 0 50%;
-  }
-  /* Animés par une variable, et non par leur transform : le navigateur créerait
+  /* Le dessin arrive complet et le reste. Quand sa carte est au centre, ses
+     détails s'animent une fois, en 1,2 s au plus : rien ne s'efface. Ce qui doit
+     arriver n'est pas encore là avant ; un appareil lent le voit tout de suite.
+     Animés par une variable, et non par leur transform : le navigateur créerait
      une couche pour chacun, et pour tout ce qui passe devant. */
-  .js .project[data-live] .pop {
+  .js .a-press {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+  }
+  .js:not([data-light]) .project:not([data-seen]) .art-note {
+    opacity: 0;
+  }
+  .js:not([data-light]) .project:not([data-seen]) .a-sign {
+    stroke-dashoffset: 1.05;
+  }
+  .js:not([data-light]) .project:not([data-seen]) .a-shuttle {
+    transform: translate(-170px, 200px);
+  }
+  .js .project[data-live] .a-lift {
+    transform: translateY(calc((1 - var(--shown)) * -9px));
+    animation: react 0.6s 0.1s var(--ease);
+  }
+  .js .project[data-live] .a-press {
+    transform: scale(calc(0.93 + 0.07 * var(--shown)));
+    animation: react 0.45s 0.6s var(--ease);
+  }
+  .js .project[data-live] .a-sign {
+    animation: sign 0.55s 0.1s linear backwards;
+  }
+  .js .project[data-live] .art-note {
     opacity: var(--shown);
-    transform: translateY(calc((1 - var(--shown)) * 26px));
-    animation: show 0.3s var(--d) var(--ease) backwards;
-  }
-  .js .project[data-live] .fill {
-    transform: scaleX(var(--shown));
-    animation: show 0.36s var(--d) var(--ease) backwards;
-  }
-  .js .project[data-live] .a-route:not(.is-still) {
-    animation: draw 0.58s 0.07s linear backwards;
+    transform: translateY(calc((1 - var(--shown)) * -16px));
+    animation: show 0.45s 0.65s var(--ease) backwards;
   }
   .js .project[data-live] .a-shuttle {
-    animation: ride 0.48s 0.07s linear backwards;
+    animation: ride 1.05s 0.1s linear backwards;
   }
   /* Logos : deux rangées en sens opposés, une seule sur téléphone. La liste est
      répétée, et avance d'exactement une liste : la boucle est sans saut. */
@@ -2177,7 +2187,12 @@ dialog::backdrop {
     --shown: 0;
   }
 }
-/* Les tronçons du trajet, à la vitesse où il se trace. */
+@keyframes react {
+  45% {
+    --shown: 0;
+  }
+}
+/* Les tronçons du trajet, à la même vitesse. */
 @keyframes ride {
   from {
     transform: translate(-170px, 200px);
@@ -2195,9 +2210,9 @@ dialog::backdrop {
     transform: translate(0, 48px);
   }
 }
-@keyframes draw {
+@keyframes sign {
   from {
-    stroke-dashoffset: 1;
+    stroke-dashoffset: 1.05;
   }
 }
 @media (prefers-reduced-motion: reduce) {
