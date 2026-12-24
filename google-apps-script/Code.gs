@@ -2,7 +2,7 @@
  * Apps Script — réception du formulaire de contact du portfolio.
  *
  * Flux : Front (ContactSection.tsx) → Fonction Vercel (api/contact.mjs) → CE script.
- * Le proxy Vercel POST un JSON : { secret, name, email, subject, message }.
+ * Le proxy Vercel POST un JSON : { secret, visitor, name, email, subject, message }.
  *
  * Ce script :
  *   1. Écrit chaque message dans le Google Sheet (avec mise en forme soignée).
@@ -47,6 +47,7 @@ var MIN_SECRET = 32;
 // d'emails du compte Google.
 var LIMIT_WINDOW = 600; // secondes (10 min)
 var LIMIT_TOTAL  = 30;  // messages acceptés par période, tous visiteurs réunis
+var LIMIT_VISITOR = 5;  // et par visiteur (une empreinte, jamais son adresse IP)
 
 // Mêmes longueurs maximales que le formulaire et api/contact.mjs.
 var MAX_LENGTH = { name: 120, email: 254, subject: 200, message: 10000 };
@@ -72,7 +73,7 @@ function doPost(e) {
     if (!name || !email || !message) {
       return jsonOut({ result: "error", reason: "missing_fields" });
     }
-    if (isRateLimited()) {
+    if (isRateLimited(data.visitor)) {
       return jsonOut({ result: "error", reason: "rate_limited" });
     }
 
@@ -121,16 +122,22 @@ function asPlainText(value) {
   return typeof value === "string" && /^[=+\-@]/.test(value) ? "'" + value : value;
 }
 
-// Compte les messages de la période en cours, sous verrou.
-function isRateLimited() {
+// Compte les messages de la période en cours, sous verrou. Ce cache est commun à
+// tous les serveurs Vercel. Un message refusé ne compte pas dans le total.
+function isRateLimited(visitor) {
   var lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     var cache = CacheService.getScriptCache();
-    var key = "messages-" + Math.floor(Date.now() / 1000 / LIMIT_WINDOW);
-    var count = Number(cache.get(key) || 0);
-    if (count >= LIMIT_TOTAL) return true;
-    cache.put(key, String(count + 1), LIMIT_WINDOW);
+    var period = Math.floor(Date.now() / 1000 / LIMIT_WINDOW);
+    var who = /^[0-9a-f]{32}$/.test(visitor) ? visitor : "unknown";
+    var all = "messages-" + period;
+    var own = "visitor-" + who + "-" + period;
+    var total = Number(cache.get(all) || 0);
+    var count = Number(cache.get(own) || 0);
+    if (total >= LIMIT_TOTAL || count >= LIMIT_VISITOR) return true;
+    cache.put(all, String(total + 1), LIMIT_WINDOW);
+    cache.put(own, String(count + 1), LIMIT_WINDOW);
     return false;
   } finally {
     lock.releaseLock();

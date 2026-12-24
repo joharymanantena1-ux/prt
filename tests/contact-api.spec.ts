@@ -82,6 +82,7 @@ test("formulas are relayed as plain text and unsafe addresses refused", async ()
   });
   expect(received[0]).toEqual({
     secret: SECRET,
+    visitor: expect.stringMatching(/^[0-9a-f]{32}$/),
     name: `'=IMPORTXML("https://evil.test")`,
     email: "o'brien+jobs@example.co.uk",
     subject: "'+1",
@@ -266,6 +267,34 @@ test("one visitor is limited to five messages, all visitors to thirty", async ()
   expect(accepted).toBeLessThan(30);
 });
 
+test("the limit per visitor is shared by all servers, without the address", async () => {
+  const fingerprints = async (ip: string) => {
+    received = [];
+    await send(good, { "x-real-ip": ip });
+    return received[0]?.visitor;
+  };
+  const one = await fingerprints("2001:db8:1:2::1");
+  // Un même réseau IPv6 est un seul visiteur, écrit court ou long.
+  expect(await fingerprints("2001:0db8:0001:0002:ffff:0:0:9")).toBe(one);
+  expect(await fingerprints("2001:db8:1:3::1")).not.toBe(one);
+  expect(JSON.stringify(received)).not.toContain("2001");
+
+  // Le script Google compte, d'où que vienne l'appel.
+  const script = loadScript();
+  const results = (visitor: unknown, times: number) =>
+    Array.from({ length: times }, () => script.post({ ...good, visitor })).map(
+      (result) => result.reason ?? result.result,
+    );
+  expect(results(one, 6)).toEqual([
+    ...Array(5).fill("success"),
+    "rate_limited",
+  ]);
+  expect(results("b".repeat(32), 1)).toEqual(["success"]);
+  // Une empreinte absente ou fausse ne contourne pas la limite.
+  expect(results(undefined, 3)).toEqual(Array(3).fill("success"));
+  expect(results("n'importe quoi", 3).at(-1)).toBe("rate_limited");
+});
+
 /* Code.gs dans un faux environnement Google : ce qu'il écrit, pas ce que
    Google en fait. */
 function loadScript({ mailFails = false, secret = SECRET } = {}) {
@@ -342,7 +371,9 @@ test("Code.gs stores text, survives a mail quota and limits the flow", () => {
   expect(noMail.post(good).result).toBe("success");
   expect(noMail.rows).toHaveLength(1);
 
-  const answers = Array.from({ length: 31 }, () => noMail.post(good));
+  const answers = Array.from({ length: 31 }, (_, i) =>
+    noMail.post({ ...good, visitor: i.toString(16).padStart(32, "0") }),
+  );
   expect(answers.at(-1)).toEqual({ result: "error", reason: "rate_limited" });
   expect(noMail.rows).toHaveLength(30);
 });

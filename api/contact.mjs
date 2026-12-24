@@ -14,6 +14,8 @@
 // Set CONTACT_SECRET too, the same value as in the Apps Script properties: the
 // script refuses every call that does not carry it. Without it, nothing is sent.
 
+import { createHmac } from "node:crypto";
+
 const MAX_BODY_BYTES = 64 * 1024;
 const LIMITS = { name: 120, email: 254, subject: 200, message: 10000 };
 
@@ -24,8 +26,9 @@ const MIN_SECRET = 32;
 // see ContactSection) so that the visitor reads this answer, not a cut-off.
 const UPSTREAM_TIMEOUT_MS = 20_000;
 
-// First barrier only: this memory belongs to one server instance. The limit
-// shared by every instance lives in google-apps-script/Code.gs.
+// First barrier only: this memory belongs to one server instance. The limits
+// shared by every instance, per visitor and in all, live in
+// google-apps-script/Code.gs.
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_IP = 5;
 const MAX_TOTAL = 30;
@@ -66,6 +69,28 @@ const asPlainText = (value) => (/^[=+\-@]/.test(value) ? `'${value}` : value);
 
 // No quote, comma, bracket or space: the address ends up in a link.
 const EMAIL = /^[^\s@"(),:;<>[\\\]=+-][^\s@"(),:;<>[\\\]]*@[^\s@"'(),:;<>[\\\]]+\.[^\s@"'(),:;<>[\\\]]+$/;
+
+// One home or phone owns a whole /64 in IPv6: counting single addresses would let
+// it change at will.
+function network(ip) {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [start, end] = ip.toLowerCase().split("::");
+  const groups = start ? start.split(":") : [];
+  if (end !== undefined) {
+    const rest = end ? end.split(":") : [];
+    while (groups.length + rest.length < 8) groups.push("0");
+    groups.push(...rest);
+  }
+  return groups
+    .slice(0, 4)
+    .map((group) => parseInt(group, 16).toString(16))
+    .join(":");
+}
+
+// What Google counts: a fingerprint that changes with the secret, never the
+// address itself.
+const fingerprint = (ip, secret) =>
+  createHmac("sha256", secret).update(ip).digest("hex").slice(0, 32);
 
 function isRateLimited(ip) {
   const now = Date.now();
@@ -139,7 +164,8 @@ export async function POST(request) {
     return fail(422, "bad_characters");
   if (!EMAIL.test(fields.email)) return fail(422, "bad_email");
 
-  const ip = request.headers.get("x-real-ip") || "unknown";
+  // Written by Vercel: the visitor cannot choose it.
+  const ip = network(request.headers.get("x-real-ip") || "unknown");
   if (isRateLimited(ip))
     return fail(429, "rate_limited", {
       "Retry-After": String(WINDOW_MS / 1000),
@@ -154,6 +180,7 @@ export async function POST(request) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         secret,
+        visitor: fingerprint(ip, secret),
         name: asPlainText(fields.name),
         email: fields.email,
         subject: asPlainText(fields.subject),
