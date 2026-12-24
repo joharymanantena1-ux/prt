@@ -419,3 +419,12 @@ test("Code.gs stores text, survives a mail quota and limits the flow", () => {
   expect(answers.at(-1)).toEqual({ result: "error", reason: "rate_limited" });
   expect(noMail.rows).toHaveLength(30);
 });
+
+test("the development server stays on this computer", () => {
+  const config = readFileSync("vite.config.ts", "utf8");
+  expect(config.match(/\bhost:.*$/gm)).toEqual([
+    'host: "localhost", port: 8080 },',
+  ]);
+  const { scripts } = JSON.parse(readFileSync("package.json", "utf8"));
+  expect(scripts.dev).not.toContain("--host");
+});

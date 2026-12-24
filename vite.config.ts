@@ -67,7 +67,9 @@ const pages = (): Plugin => ({
 
 export default defineConfig(({ isSsrBuild }) => ({
   appType: "mpa",
-  server: { host: "::", port: 8080 },
+  // Sur cette machine seulement : ouvert au réseau, le serveur de développement
+  // laisserait un voisin exécuter du code. Pour un essai sur téléphone, `preview`.
+  server: { host: "localhost", port: 8080 },
   plugins: [react(), pages()],
   define: { __BUILD_YEAR__: new Date().getFullYear() },
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
