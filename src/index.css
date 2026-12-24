@@ -254,6 +254,7 @@ main > section {
   gap: 28px;
 }
 .bar-links a {
+  white-space: nowrap;
   background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.8em) /
     0 1px no-repeat;
   transition: background-size 0.25s var(--ease);
@@ -1446,6 +1447,7 @@ dialog::backdrop {
 
 /* ── À propos ──────────────────────────────────────────────────────────────── */
 .about {
+  position: relative;
   padding-top: var(--space);
 }
 .about-body {
@@ -1837,32 +1839,73 @@ dialog::backdrop {
   align-items: center;
   margin-left: auto;
 }
-.cookies {
-  position: fixed;
-  z-index: 45;
-  bottom: 16px;
-  left: 16px;
-  display: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 32px);
-  padding: 12px 12px 12px 20px;
-  border: 1px solid var(--rule);
-  background: var(--surface);
-  font-size: 0.9375rem;
+/* Une ligne, deux boutons identiques, et jamais posé sur la page : voir
+   CookieConsent.tsx. */
+.cookies-place {
+  display: contents;
 }
-.cookies[data-state="asked"],
-[data-zone="page"]:not([data-near-contact]) .cookies {
+.cookies {
   display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9375rem;
+  line-height: 1.3;
 }
 .cookies p {
-  margin-right: 12px;
+  margin-right: 2px;
+  white-space: pre;
 }
 .cookies button {
+  flex: none;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 10px;
   border: 1px solid var(--muted);
+  color: var(--text);
+  white-space: nowrap;
+}
+/* Au milieu de la place libre. La zone de clic de la langue a déjà un vide. */
+.bar .cookies {
+  display: none;
+  margin: 0 -14px 0 auto;
+}
+[data-zone="page"] .bar .cookies {
+  display: flex;
+}
+/* Au milieu du vide qui précède « À propos ». */
+.about .cookies {
+  position: absolute;
+  inset: calc(var(--space) / 2 + 12px) var(--margin) auto;
+  translate: 0 -50%;
+}
+.footer .cookies {
+  order: 1;
+  flex-basis: 100%;
+}
+.footer .cookies button {
+  scroll-margin-bottom: 28px;
+}
+@media (max-width: 767px) {
+  .about {
+    padding-top: calc(var(--space) + 24px);
+  }
+  .cookies p {
+    margin-right: auto;
+  }
+}
+@media (max-width: 359px) {
+  .cookies {
+    flex-wrap: wrap;
+  }
+  .cookies p {
+    width: 100%;
+    white-space: normal;
+  }
+}
+@media (min-width: 1024px) {
+  .footer .cookies {
+    order: 0;
+    flex-basis: auto;
+  }
 }
 @media (hover: hover) {
   .footer button:hover,
@@ -1873,6 +1916,7 @@ dialog::backdrop {
   .cookies button:hover {
     background: var(--text);
     color: var(--bg);
+    text-decoration: none;
   }
 }
 .lost {

@@ -135,7 +135,10 @@ address is sized on its own width: check 320 px and 1024 px if it changes. On mo
 the section is shorter than the screen, so the bar keeps its page colours.
 
 Google Analytics loads only after consent
-([CookieConsent.tsx](src/components/CookieConsent.tsx)).
+([CookieConsent.tsx](src/components/CookieConsent.tsx)). The choice never lies over the page:
+it takes an empty place (`.cookies-place`), in the bar from 768 px, above "À propos" on phones,
+in the footer when reopened. The room in the bar is counted, 1024 px in French is the tightest:
+keep its text short. A test scrolls the whole page to check that nothing is covered.
 
 ## Styles
 

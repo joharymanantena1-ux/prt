@@ -101,7 +101,8 @@ export const fr = {
   },
   cookies: {
     label: "Consentement aux cookies",
-    text: "Mesurer les visites avec Google Analytics\u00a0?",
+    /* En deux lignes : la place libre dans la barre est comptée. */
+    text: "Mesure d’audience\nGoogle Analytics\u00a0?",
     refuse: "Refuser",
     accept: "Accepter",
     settings: "Cookies",

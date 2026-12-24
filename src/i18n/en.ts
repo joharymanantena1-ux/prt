@@ -99,7 +99,7 @@ export const en: Dict = {
   },
   cookies: {
     label: "Cookie consent",
-    text: "Measure visits with Google Analytics?",
+    text: "Measure visits with\nGoogle Analytics?",
     refuse: "Decline",
     accept: "Accept",
     settings: "Cookies",
