@@ -14,7 +14,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: { baseURL, channel: "chrome", trace: "retain-on-failure" },
   webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${port}`,
+    // Vite refuse un second aperçu du même projet : ici, chacun a son port.
+    command: `npm run preview -- --host 127.0.0.1 --port ${port} --bypass-lock`,
     url: baseURL,
     reuseExistingServer: !process.env.CI,
   },

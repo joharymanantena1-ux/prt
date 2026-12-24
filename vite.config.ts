@@ -3,10 +3,10 @@ import react from "@vitejs/plugin-react-swc";
 import { existsSync, readFileSync } from "fs";
 import path from "path";
 
-const dist = path.resolve(__dirname, "dist");
+const dist = path.resolve(import.meta.dirname, "dist");
 /* La même politique de sécurité qu'en ligne : les tests passent dessous. */
 const policy: string = JSON.parse(
-  readFileSync(path.resolve(__dirname, "vercel.json"), "utf8"),
+  readFileSync(path.resolve(import.meta.dirname, "vercel.json"), "utf8"),
 )
   .headers.flatMap((rule: { headers: unknown[] }) => rule.headers)
   .find(
@@ -33,7 +33,7 @@ const pages = (): Plugin => ({
           const { routeOf } = await server.ssrLoadModule("/src/i18n/routes.ts");
           const route = routeOf(url.pathname);
           const template = readFileSync(
-            path.resolve(__dirname, "index.html"),
+            path.resolve(import.meta.dirname, "index.html"),
             "utf8",
           )
             .replace('lang="en"', `lang="${route.lang}"`)
@@ -72,19 +72,29 @@ export default defineConfig(({ isSsrBuild }) => ({
   server: { host: "localhost", port: 8080 },
   plugins: [react(), pages()],
   define: { __BUILD_YEAR__: new Date().getFullYear() },
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   build: {
+    // Les mêmes navigateurs qu'avec Vite 5 : le réglage de Vite 8 écarterait
+    // les Safari d'avant la version 16.4.
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
     // Les masques des logos restent des fichiers : en base64 dans le code, ils
     // alourdiraient le premier chargement.
     assetsInlineLimit: 0,
     // Le rendu au build (dist-ssr) n'a pas besoin des fichiers publics.
     copyPublicDir: !isSsrBuild,
-    rollupOptions: isSsrBuild
+    rolldownOptions: isSsrBuild
       ? {}
       : {
           output: {
             // React change rarement : il garde son propre fichier en cache.
-            manualChunks: { "react-vendor": ["react", "react-dom"] },
+            codeSplitting: {
+              groups: [
+                {
+                  name: "react-vendor",
+                  test: /node_modules\/(react|react-dom|scheduler)\//,
+                },
+              ],
+            },
           },
         },
   },

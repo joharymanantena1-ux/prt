@@ -147,7 +147,9 @@ for (const {
   const top = Math.round((BOX_H - box.height) / 2);
 
   const file_out = path.join(OUT, `${out}.png`);
-  const written = await sharp(trimmed)
+  // Le RGB est un aplat noir : seul l'alpha porte la forme. 16 niveaux de bord
+  // suffisent à l'œil, et le fichier est deux fois plus léger.
+  const { data: shape, info: frame } = await sharp(trimmed)
     .extend({
       left,
       top,
@@ -155,9 +157,13 @@ for (const {
       bottom: BOX_H - box.height - top,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     })
-    // Le RGB est un aplat noir : seul l'alpha porte la forme. On sort donc un
-    // PNG gris+alpha (2 canaux au lieu de 4) et une palette réduite.
-    .toColourspace("b-w")
+    .ensureAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < shape.length; i += 4)
+    shape[i] = Math.round(shape[i] / 17) * 17;
+  const written = await sharp(shape, { raw: frame })
     .png({ compressionLevel: 9, effort: 10, palette: true, colours: 32 })
     .toFile(file_out);
 

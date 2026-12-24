@@ -829,7 +829,10 @@ dialog::backdrop {
       & .hero h1,
       & .hero-figure,
       & .rise .wave {
-        animation: linear both;
+        /* En détail : le compilateur CSS lit « linear both » sans nom comme
+           « none ». */
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: scroll(root);
         animation-range: 0 80svh;
       }
