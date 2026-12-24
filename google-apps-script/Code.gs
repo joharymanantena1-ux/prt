@@ -112,14 +112,16 @@ function isTrusted(given) {
 function cleanField(value, max) {
   return String(value == null ? "" : value)
     .trim()
-    .replace(/^'(?=[=+\-@])/, "")
+    .replace(/^'(?='*\s*[=+\-@\uff1d\uff0b\uff0d\uff20])/, "")
     .slice(0, max);
 }
 
-// Une cellule qui commence par = + - ou @ devient une formule. L'apostrophe
-// demande à Sheets de la garder en texte ; elle ne s'affiche pas.
+// Une cellule qui commence par = + - ou @ devient une formule, dans Sheets ou dans
+// Excel après un export (formes larges comprises). L'apostrophe demande de la garder
+// en texte ; elle ne s'affiche pas.
+var FORMULA = /^'*\s*[=+\-@\uff1d\uff0b\uff0d\uff20]/;
 function asPlainText(value) {
-  return typeof value === "string" && /^[=+\-@]/.test(value) ? "'" + value : value;
+  return typeof value === "string" && FORMULA.test(value) ? "'" + value : value;
 }
 
 // Compte les messages de la période en cours, sous verrou. Ce cache est commun à

@@ -63,9 +63,11 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 
-// A cell starting with = + - or @ is read as a formula by Google Sheets. A
-// leading apostrophe tells Sheets to keep it as plain text (it is not shown).
-const asPlainText = (value) => (/^[=+\-@]/.test(value) ? `'${value}` : value);
+// A cell starting with = + - or @ is read as a formula by Google Sheets, and by
+// Excel after an export, where the wide forms and a leading apostrophe count too.
+// An apostrophe tells Sheets to keep it as plain text (it is not shown).
+const FORMULA = /^'*\s*[=+\-@\uff1d\uff0b\uff0d\uff20]/;
+const asPlainText = (value) => (FORMULA.test(value) ? `'${value}` : value);
 
 // No quote, comma, bracket or space: the address ends up in a link.
 const EMAIL = /^[^\s@"(),:;<>[\\\]=+-][^\s@"(),:;<>[\\\]]*@[^\s@"'(),:;<>[\\\]]+\.[^\s@"'(),:;<>[\\\]]+$/;

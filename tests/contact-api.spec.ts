@@ -53,12 +53,18 @@ test.beforeAll(async () => {
   process.env.CONTACT_SECRET = SECRET;
 });
 test.afterAll(() => {
+  Date.now = clock;
   delete process.env.GOOGLE_SCRIPT_URL;
   delete process.env.CONTACT_SECRET;
   server.closeAllConnections();
   server.close();
 });
+/* Un quart d'heure passe entre deux tests : les compteurs repartent de zéro. */
+const clock = Date.now;
+let passed = 0;
 test.beforeEach(() => {
+  passed += 15 * 60 * 1000;
+  Date.now = () => clock() + passed;
   received = [];
   answer = '{"result":"success"}';
 });
@@ -163,6 +169,37 @@ test("only the site's own pages can send a message", async () => {
   // Derrière Vercel, l'adresse publique est dans x-forwarded-host.
   const proxied = { host: "internal", "x-forwarded-host": "site.test" };
   expect((await send(good, proxied)).status).toBe(200);
+});
+
+test("no text can become a formula in the sheet, whatever its first sign", async () => {
+  const tricks = [
+    '=HYPERLINK("https://evil.test";"clic")',
+    "+1+1",
+    "-2+3",
+    "@SUM(A1:A9)",
+    "'=1+1",
+    "\uff1d1+1",
+    "\uff0b1",
+  ];
+  for (const text of tricks) {
+    received = [];
+    await send({ ...good, name: text, subject: text, message: text });
+    const { rows, post, mails } = loadScript();
+    // Le trajet complet, puis un appel direct au script.
+    expect(post(received[0]).result).toBe("success");
+    expect(post({ ...good, name: text, message: ` ${text}` }).result).toBe(
+      "success",
+    );
+    for (const row of rows)
+      for (const cell of row.slice(1) as string[])
+        expect(cell, text).not.toMatch(/^\s*[=+\-@\uff1d\uff0b\uff0d\uff20]/);
+    expect(rows[0][1]).toBe(`'${text}`);
+    // Dans l'email, le texte d'origine.
+    expect(mails).toHaveLength(2);
+  }
+  // Un texte ordinaire n'est pas touché.
+  await send({ ...good, message: "L'équipe a = besoin de moi" });
+  expect(received.at(-1)!.message).toBe("L'équipe a = besoin de moi");
 });
 
 test("nothing leaves the site without the shared secret", async () => {
