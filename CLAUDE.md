@@ -42,7 +42,10 @@ the owner, and a test checks it.
   script and the build stops and prints the new hash to copy.
 - [src/head.ts](src/head.ts) makes titles, sharing tags and structured data. Absolute
   addresses, the sitemap and `hreflang` need `VITE_SITE_URL` or Vercel's
-  `VERCEL_PROJECT_PRODUCTION_URL`, so they are absent from a local build.
+  `VERCEL_PROJECT_PRODUCTION_URL`, so they are absent from a local build. To see them:
+  `VITE_SITE_URL=https://jm-devs.vercel.app npm run build`.
+  [check-seo.mjs](scripts/check-seo.mjs) stops the build when one is missing, and on Vercel
+  when the address is unknown.
 
 ## Content
 
@@ -74,7 +77,8 @@ the owner, and a test checks it.
   line and its translation slides in, 0.3 s in all. The first text read keeps its height on
   screen.
 - **Path** ([usePath.ts](src/motion/usePath.ts)): a lemon dot goes down the ribbon of
-  About, stops at each line and lights it. `FIRST` is also its place in `index.css`.
+  About, stops at each line and lights it. Adding a line? Change `LINES`, and the place
+  of the dot in `index.css`.
 - **Opening screen**: markup, CSS and script are in [index.html](index.html), so it is
   there at first paint. 1.5 s at most, once per session, skippable, never on a direct
   `#link`.
