@@ -67,9 +67,14 @@ export const en: Dict = {
         what: "Frontend developer",
       },
       {
-        when: "Jul to Oct 2025",
+        when: "Sep to Dec 2025",
         where: "Konecta Madagascar",
         what: "Internship",
+      },
+      {
+        when: "In progress",
+        where: "ESTIA, online",
+        what: "Master’s BIHAR",
       },
       {
         when: "2022 to 2025",

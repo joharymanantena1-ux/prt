@@ -3,17 +3,18 @@ import { reducedMotion } from "./media";
 import { isLight } from "./pace";
 import { onFrame, stop } from "./ticker";
 
-/* Le ruban du parcours, vu de haut en bas : deux ondulations, une bosse par
-   ligne. Le tracé et le point lisent la même formule. */
+/* Le ruban du parcours, vu de haut en bas : une bosse par ligne. Le tracé et le
+   point lisent la même formule. */
+const LINES = 5;
 export const WIDTH = 28;
-const across = (at: number) => WIDTH / 2 + 7 * Math.sin(4 * Math.PI * at);
-export const PATH = Array.from({ length: 49 }, (_, i) => {
-  const at = i / 48;
+const across = (at: number) => WIDTH / 2 + 7 * Math.sin(LINES * Math.PI * at);
+export const PATH = Array.from({ length: 61 }, (_, i) => {
+  const at = i / 60;
   return `${i ? "L" : "M"}${across(at).toFixed(2)} ${(100 * at).toFixed(2)}`;
 }).join("");
 
 /* La place du point dans index.css : la première bosse. */
-const FIRST = 1 / 8;
+const FIRST = 1 / (2 * LINES);
 
 /* Où est le haut de la liste, en hauteurs d'écran, quand le point part, puis le
    milieu de la liste quand il arrive à la dernière ligne. */

@@ -78,7 +78,7 @@ the dot at rest on the current job.
 
 ## About
 
-One sentence, then the four lines of the path. A ribbon in `--leaf` runs beside them, one bend
+One sentence, then the five lines of the path. A ribbon in `--leaf` runs beside them, one bend
 per line. A lemon dot goes down it, stops at each line and lights it. Without motion it stays
 on the current job.
 

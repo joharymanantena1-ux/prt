@@ -68,9 +68,14 @@ export const fr = {
         what: "Développeur frontend",
       },
       {
-        when: "Juil. à oct. 2025",
+        when: "Sept. à déc. 2025",
         where: "Konecta Madagascar",
         what: "Stage",
+      },
+      {
+        when: "En cours",
+        where: "ESTIA, en ligne",
+        what: "Master BIHAR",
       },
       {
         when: "2022 à 2025",

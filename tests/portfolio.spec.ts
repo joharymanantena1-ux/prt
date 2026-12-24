@@ -129,7 +129,30 @@ test("the content follows the brief: order, one main action, banned words", asyn
         .locator("main > section")
         .evaluateAll((all) => all.map((section) => section.id)),
     ).toEqual(["accueil", "projets", "apropos", "competences", "contact"]);
-    await expect(page.locator(".path li")).toHaveCount(4);
+    // Les dates confirmées par Johary, et le master au-dessus de la licence.
+    await expect(page.locator(".path li")).toHaveText(
+      path === "/fr"
+        ? [
+            /^Depuis avr\. 2026.*BeautyBay/,
+            /^Janv\. à mars 2026Levitation/,
+            /^Sept\. à déc\. 2025Konecta Madagascar/,
+            /^En coursESTIA, en ligneMaster BIHAR$/,
+            /^2022 à 2025IT-UniversityLicence/,
+          ]
+        : [
+            /^Since Apr 2026.*BeautyBay/,
+            /^Jan to Mar 2026Levitation/,
+            /^Sep to Dec 2025Konecta Madagascar/,
+            /^In progressESTIA, onlineMaster’s BIHAR$/,
+            /^2022 to 2025IT-UniversityBachelor/,
+          ],
+    );
+    await page.goto(`${path}#konecta`);
+    await expect(dialog(page)).toContainText(
+      path === "/fr"
+        ? "de septembre à décembre 2025"
+        : "September to December 2025",
+    );
     await expect(page.locator(".hero .button")).toHaveCount(1);
   }
 });
@@ -889,7 +912,7 @@ test("the lemon dot goes down the path and lights the line it stops at", async (
       expect(seen.off).toBeLessThan(2);
       stops.push(seen.index);
     }
-    expect(stops).toEqual([0, 3, 0]);
+    expect(stops).toEqual([0, 4, 0]);
   }
 });
 

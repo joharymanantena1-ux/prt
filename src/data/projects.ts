@@ -94,8 +94,8 @@ export const projects: Project[] = [
       en: "A tool to plan, optimise and track staff transport in real time.",
     },
     context: {
-      fr: "Stage chez Konecta Madagascar, de juillet à octobre 2025",
-      en: "Internship at Konecta Madagascar, July to October 2025",
+      fr: "Stage chez Konecta Madagascar, de septembre à décembre 2025",
+      en: "Internship at Konecta Madagascar, September to December 2025",
     },
     problem: {
       fr: "Coordonner le transport du personnel et donner de la visibilité aux équipes.",

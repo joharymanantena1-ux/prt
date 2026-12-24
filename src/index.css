@@ -1479,7 +1479,7 @@ dialog::backdrop {
 /* Posé sur la première ligne ; motion/usePath.ts le fait descendre. */
 .path-dot {
   position: absolute;
-  top: calc(12.5% - 7px);
+  top: calc(10% - 7px);
   left: 14px;
   width: 14px;
   height: 14px;
