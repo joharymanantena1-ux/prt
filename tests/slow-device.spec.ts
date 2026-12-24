@@ -171,6 +171,7 @@ test("a fast crossing and a return show complete drawings", async ({
   expect(await light(await card(page, 1).screenshot())).toBeGreaterThan(DRAWN);
 });
 
+type Held = Window & { held?: Map<Element, Animation[]> };
 /* Tout ce que la carte montre pendant que ses détails s'animent, image par
    image : le temps des animations est arrêté, puis avancé à la main. */
 test("only the details move, and nothing ever fades out", async ({ page }) => {
@@ -180,6 +181,19 @@ test("only the details move, and nothing ever fades out", async ({ page }) => {
     const later = window.setTimeout;
     window.setTimeout = ((task: () => void, ms: number) =>
       ms === 1250 ? 0 : later(task, ms)) as typeof setTimeout;
+    // Arrêtées dès leur départ : finies, le navigateur les oublierait.
+    const held = ((window as Held).held = new Map());
+    new MutationObserver((changes) => {
+      for (const { target } of changes) {
+        const el = target as Element;
+        if (!el.hasAttribute("data-live") || held.has(el)) continue;
+        const all = el
+          .getAnimations({ subtree: true })
+          .filter((one) => one instanceof CSSAnimation);
+        all.forEach((one) => one.pause());
+        held.set(el, all);
+      }
+    }).observe(document, { attributeFilter: ["data-live"], subtree: true });
   });
   await visit(page, "/fr");
   await expect(page.locator(".gallery")).toHaveAttribute("data-shots", "");
@@ -205,11 +219,7 @@ test("only the details move, and nothing ever fades out", async ({ page }) => {
     const at = async (time: number | null) => {
       await project.evaluate((el, ms) => {
         if (ms === null) return el.removeAttribute("data-live");
-        for (const animation of el.getAnimations({ subtree: true })) {
-          if (!(animation instanceof CSSAnimation)) continue;
-          animation.pause();
-          animation.currentTime = ms;
-        }
+        for (const one of (window as Held).held!.get(el)!) one.currentTime = ms;
       }, time);
       const { data, info } = await sharp(await card(page, step).screenshot())
         .removeAlpha()
@@ -221,8 +231,9 @@ test("only the details move, and nothing ever fades out", async ({ page }) => {
     const scale = Math.min(end.width / 640, end.height / 400);
     const left = (end.width - 640 * scale) / 2;
     const top = end.height - 400 * scale;
+    /* Les pixels changés ailleurs, avec leur place dans le dessin. */
     const outside = (a: typeof end, b: typeof end) => {
-      let changed = 0;
+      const changed: string[] = [];
       for (let i = 0; i < a.data.length; i += a.channels) {
         const pixel = i / a.channels;
         const x = ((pixel % a.width) - left) / scale;
@@ -233,14 +244,16 @@ test("only the details move, and nothing ever fades out", async ({ page }) => {
         if (allowed) continue;
         for (let c = 0; c < 3; c++)
           if (a.data[i + c] !== b.data[i + c]) {
-            changed++;
+            changed.push(
+              `${Math.round(x)},${Math.round(y)}: ${Math.abs(a.data[i + c] - b.data[i + c])}`,
+            );
             break;
           }
       }
-      return changed;
+      return changed.slice(0, 40);
     };
     for (const time of [0, 150, 300, 450, 600, 750, 900, 1050])
-      expect(outside(await at(time), end), `${step}, ${time} ms`).toBe(0);
+      expect(outside(await at(time), end), `${step}, ${time} ms`).toEqual([]);
     // Les détails, eux, bougent bien.
     expect(Buffer.compare((await at(400)).data, end.data)).not.toBe(0);
     // La dernière image de l'animation et le dessin au repos : identiques.
