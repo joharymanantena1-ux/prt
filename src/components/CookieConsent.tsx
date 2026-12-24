@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@/i18n";
+import { OPEN_COOKIES } from "@/cookies";
+import { storage } from "@/storage";
+
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void;
@@ -31,31 +34,43 @@ function enableAnalytics() {
   script.src = "https://www.googletagmanager.com/gtag/js?id=G-09ET3KDENS";
   document.head.appendChild(script);
 }
+
 export default function CookieConsent() {
-  const { lang, t } = useT();
-  const [visible, setVisible] = useState(false);
+  const { t } = useT();
+  /* `asked` : ouvert par le visiteur, donc affiché où qu'il soit. Sinon le
+     bandeau attend la fin du hero et évite le contact (voir index.css). */
+  const [state, setState] = useState<"closed" | "first" | "asked">("closed");
+  const first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = storage.get(STORAGE_KEY);
     if (saved === "granted") enableAnalytics();
-    else if (saved !== "denied") setVisible(true);
+    else if (saved !== "denied") setState("first");
+    const open = () => setState("asked");
+    window.addEventListener(OPEN_COOKIES, open);
+    return () => window.removeEventListener(OPEN_COOKIES, open);
   }, []);
+  useEffect(() => {
+    if (state === "asked") first.current?.focus();
+  }, [state]);
+  if (state === "closed") return null;
   const decide = (accept: boolean) => {
-    localStorage.setItem(STORAGE_KEY, accept ? "granted" : "denied");
+    const wasGranted = storage.get(STORAGE_KEY) === "granted";
+    storage.set(STORAGE_KEY, accept ? "granted" : "denied");
+    setState("closed");
     if (accept) enableAnalytics();
-    setVisible(false);
+    // Retirer son accord arrête la mesure tout de suite.
+    else if (wasGranted)
+      window.gtag?.("consent", "update", { analytics_storage: "denied" });
   };
-  if (!visible) return null;
   return (
-    <aside className="cookie-banner" aria-label={t("cookies.aria")}>
-      <p>
-        {lang === "fr"
-          ? "Autoriser Google Analytics pour mesurer les visites ? Aucun suivi sans votre accord."
-          : "Allow Google Analytics to measure visits? No tracking without your permission."}
-      </p>
-      <div className="cookie-actions">
-        <button onClick={() => decide(false)}>{t("cookies.refuse")}</button>
-        <button onClick={() => decide(true)}>{t("cookies.accept")}</button>
-      </div>
+    <aside className="cookies" data-state={state} aria-label={t.cookies.label}>
+      <p>{t.cookies.text}</p>
+      <button ref={first} type="button" onClick={() => decide(false)}>
+        {t.cookies.refuse}
+      </button>
+      <button type="button" onClick={() => decide(true)}>
+        {t.cookies.accept}
+      </button>
     </aside>
   );
 }

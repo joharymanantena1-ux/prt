@@ -1,81 +1,153 @@
 /**
- * Génère les déclinaisons web du portrait détouré à partir du master :
- *   assets/portrait/newDev-image.png  (hors /public : jamais déployé)
- * →  public/portrait/johary-440.avif|webp   (mobile / 1x)
- *    public/portrait/johary-880.avif|webp   (desktop / 2x)
- *    public/portrait/johary-880.png         (repli, alpha conservée)
+ * Prépare le portrait du hero. La photo détourée est recadrée et convertie,
+ * jamais retouchée ni agrandie.
+ *   assets/portrait/newDev-image.png (fond transparent)
+ * → public/images/portrait-{480,800,1120,1424}.{avif,webp}
+ *   assets/portrait/newDev-depth.png (scripts/generate-depth.mjs)
+ * → public/images/portrait-relief.webp : même cadrage. Rouge et vert : la pente
+ *   de la surface, pour la lumière. Bleu : la profondeur, 128 pour le visage.
  *
- * Le master est recadré automatiquement sur la boîte englobante du sujet
- * (l'export sans arrière-plan laisse de larges marges transparentes) : le
- * portrait remplit ainsi son cadre sans marge morte à télécharger.
- *
- * Usage :  node scripts/generate-portrait.mjs
- * Les fichiers produits sont commités — à relancer uniquement si la photo change.
+ * Usage : node scripts/generate-portrait.mjs
+ * Les fichiers produits sont dans Git. Si la photo change : régler `FRAME` et
+ * `HEAD` (en pixels de la photo) et les largeurs de src/portrait.ts.
  */
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = path.join(ROOT, "assets", "portrait", "newDev-image.png");
-const OUT = path.join(ROOT, "public", "portrait");
+const OUT = path.join(ROOT, "public", "images");
+const PHOTO = path.join(ROOT, "assets", "portrait", "newDev-image.png");
+const DEPTH = path.join(ROOT, "assets", "portrait", "newDev-depth.png");
+/* La personne, avec 3 % d'air de chaque côté pour le mouvement du relief. */
+const FRAME = { left: 242, top: 10, width: 1424, height: 2168 };
+/* La tête, cou compris : le relief l'y aplatit, le visage reste fixe. */
+const HEAD = { x: 1014, y: 410, rx: 330, ry: 430 };
+const HEAD_RELIEF = 0.12;
+const WIDTHS = [480, 800, 1120, FRAME.width];
+const RELIEF_WIDTH = 480;
 
-/** Marge conservée autour du sujet, en px du master (évite un recadrage au ras). */
-const PAD = 10;
-/** Largeurs générées (le portrait est affiché ~380–440px de large au maximum). */
-const WIDTHS = [440, 880];
-
-/** Boîte englobante des pixels non transparents (alpha > 16). */
-async function subjectBox(file) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const { width, height, channels } = info;
-  let minX = width, minY = height, maxX = -1, maxY = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * channels + 3] > 16) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    }
-  }
-  if (maxX < 0) throw new Error("portrait entièrement transparent");
-  const left = Math.max(0, minX - PAD);
-  const top = Math.max(0, minY - PAD);
-  return {
-    left,
-    top,
-    width: Math.min(width - left, maxX - minX + 1 + PAD * 2),
-    height: Math.min(height - top, maxY - minY + 1 + PAD * 2),
-  };
-}
-
-const kb = async (file) => Math.round((await stat(file)).size / 1024);
-
-const box = await subjectBox(SRC);
+const kb = (info) => `${Math.round(info.size / 1024)} ko`;
 await mkdir(OUT, { recursive: true });
-console.log(`master recadré → ${box.width}×${box.height} (offset ${box.left},${box.top})`);
+if (!(await sharp(PHOTO).metadata()).hasAlpha)
+  throw new Error("Le portrait doit être détouré (PNG à fond transparent).");
 
-for (const width of WIDTHS) {
-  const base = sharp(SRC).extract(box).resize({ width, withoutEnlargement: true });
+const master = await sharp(PHOTO).extract(FRAME).png().toBuffer();
+const write = async (width) => {
+  const image = sharp(master).resize(width);
+  const file = path.join(OUT, `portrait-${width}`);
+  const [avif, webp] = await Promise.all([
+    image.clone().avif({ quality: 58, effort: 6 }).toFile(`${file}.avif`),
+    image.clone().webp({ quality: 80, effort: 6 }).toFile(`${file}.webp`),
+  ]);
+  console.log(
+    `✓ portrait-${width} (${avif.height} px) : avif ${kb(avif)}, webp ${kb(webp)}`,
+  );
+};
+await Promise.all(WIDTHS.map(write));
 
-  const avif = path.join(OUT, `johary-${width}.avif`);
-  await base.clone().avif({ quality: 58, effort: 6 }).toFile(avif);
-  console.log(`✓ ${path.relative(ROOT, avif)} (${await kb(avif)} Ko)`);
+/* ── Relief ────────────────────────────────────────────────────────────────── */
+const W = RELIEF_WIDTH;
+const H = Math.round((W * FRAME.height) / FRAME.width);
+const plane = async (input, channel) =>
+  Float32Array.from(
+    await sharp(input)
+      .extract(FRAME)
+      .resize(W, H, { fit: "fill" })
+      .extractChannel(channel)
+      .raw()
+      .toBuffer(),
+    (v) => v / 255,
+  );
+const blur = (source, radius) => {
+  let from = source;
+  for (const [step, length, other] of [
+    [1, W, H],
+    [W, H, W],
+    [1, W, H],
+    [W, H, W],
+  ]) {
+    const to = new Float32Array(from.length);
+    const jump = step === 1 ? W : 1;
+    for (let line = 0; line < other; line++)
+      for (let i = 0; i < length; i++) {
+        let sum = 0;
+        for (let k = -radius; k <= radius; k++)
+          sum +=
+            from[line * jump + Math.min(length - 1, Math.max(0, i + k)) * step];
+        to[line * jump + i * step] = sum / (2 * radius + 1);
+      }
+    from = to;
+  }
+  return from;
+};
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
-  const webp = path.join(OUT, `johary-${width}.webp`);
-  await base.clone().webp({ quality: 78, effort: 6 }).toFile(webp);
-  console.log(`✓ ${path.relative(ROOT, webp)} (${await kb(webp)} Ko)`);
+const alpha = await plane(PHOTO, 3);
+const raw = await plane(DEPTH, 0);
+/* Hors de la silhouette, la profondeur du bord est prolongée : le contour suit
+   le corps au lieu de s'étirer vers le fond. */
+const solid = alpha.map((a) => (a > 0.98 ? 1 : 0));
+let depth = raw.map((d, i) => d * solid[i]);
+let weight = solid;
+for (const radius of [2, 5, 12, 30, 60]) {
+  const sum = blur(depth, radius);
+  const total = blur(weight, radius);
+  depth = depth.map((d, i) =>
+    weight[i] > 0 ? d : total[i] > 1e-4 ? sum[i] / total[i] : 0,
+  );
+  weight = weight.map((w, i) => (w > 0 || total[i] > 1e-4 ? 1 : 0));
 }
+depth = blur(depth, 2);
 
-// Repli PNG (navigateurs sans AVIF ni WebP) — palettisé, largeur intermédiaire :
-// il ne sera quasiment jamais servi, autant ne pas le payer cher.
-const png = path.join(OUT, "johary-660.png");
-await sharp(SRC)
-  .extract(box)
-  .resize({ width: 660 })
-  .png({ compressionLevel: 9, palette: true, quality: 70, colors: 128 })
-  .toFile(png);
-console.log(`✓ ${path.relative(ROOT, png)} (${await kb(png)} Ko)`);
+const scale = W / FRAME.width;
+const head = (x, y) => {
+  const dx = (x / scale + FRAME.left - HEAD.x) / HEAD.rx;
+  const dy = (y / scale + FRAME.top - HEAD.y) / HEAD.ry;
+  return 1 - smooth(0.85, 1.35, Math.hypot(dx, dy));
+};
+let face = 0;
+let count = 0;
+for (let i = 0; i < depth.length; i++)
+  if (solid[i] && head(i % W, Math.floor(i / W)) === 1) {
+    face += depth[i];
+    count++;
+  }
+face /= count;
+const offset = blur(
+  depth.map(
+    (d, i) =>
+      (d - face) * (1 - (1 - HEAD_RELIEF) * head(i % W, Math.floor(i / W))),
+  ),
+  3,
+);
+const most = offset.reduce((max, d) => Math.max(max, Math.abs(d)), 0);
+
+/* Pente de la surface : forme large seulement, aucun détail inventé. */
+const shape = blur(depth, 5);
+const pixels = Buffer.alloc(W * H * 3);
+const byte = (v) => Math.round(127.5 + 127.5 * Math.max(-1, Math.min(1, v)));
+for (let y = 0; y < H; y++)
+  for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    const at = (px, py) =>
+      shape[
+        Math.min(H - 1, Math.max(0, py)) * W + Math.min(W - 1, Math.max(0, px))
+      ];
+    const nx = (at(x - 2, y) - at(x + 2, y)) * 45;
+    const ny = (at(x, y - 2) - at(x, y + 2)) * 45;
+    const length = Math.hypot(nx, ny, 1);
+    pixels[i * 3] = byte(nx / length);
+    pixels[i * 3 + 1] = byte(ny / length);
+    pixels[i * 3 + 2] = byte(offset[i] / most);
+  }
+const relief = await sharp(pixels, {
+  raw: { width: W, height: H, channels: 3 },
+})
+  .webp({ quality: 95, smartSubsample: true, effort: 6 })
+  .toFile(path.join(OUT, "portrait-relief.webp"));
+console.log(`✓ portrait-relief (${W}×${H}) : ${kb(relief)}`);

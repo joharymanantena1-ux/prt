@@ -1,72 +1,133 @@
-import { lazy, Suspense, useState } from "react";
-import { ArrowUpRight, Orbit } from "lucide-react";
-import Reveal from "@/components/motion/Reveal";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Pause, Play } from "lucide-react";
 import { useT } from "@/i18n";
-import Lines from "@/components/motion/Lines";
-import TechMarquee from "@/components/TechMarquee";
+import { technologies, type Technology } from "@/data/technologies";
+import { useBand } from "@/motion/useBand";
 
-/* La constellation (données de tous les projets + rendu SVG) reste hors du
-   premier chargement : importée au premier clic, préchargée au survol. */
-const loadUniverse = () => import("@/components/universe/TechUniverse");
-const TechUniverse = lazy(loadUniverse);
-export default function SkillsSection() {
-  const { lang } = useT();
-  /* `null` tant qu'elle n'a jamais été ouverte : le module reste à part. */
-  const [universeOpen, setUniverseOpen] = useState<boolean | null>(null);
-  return (
-    <section
-      id="competences"
-      className="skills-section shell section-space"
-      aria-labelledby="skills-title"
+/* La liste, puis trois copies : de quoi remplir les écrans très larges. */
+const TURNS = [0, 1, 2, 3];
+
+const Tech = ({
+  tech,
+  copy,
+  phone,
+}: {
+  tech: Technology;
+  copy: boolean;
+  phone: boolean;
+}) => (
+  <li
+    className={phone ? "tech is-phone" : "tech"}
+    aria-hidden={copy || undefined}
+  >
+    <span
+      className="tech-case"
+      style={{ "--w": tech.width, "--h": tech.height } as CSSProperties}
     >
-      <Reveal className="section-heading" at={15}>
-        <div>
-          <p className="eyebrow section-kicker">03 / Expertise</p>
-          <h2 id="skills-title">
-            <Lines
-              lines={
-                lang === "fr"
-                  ? ["La bonne stack.", "Pour le bon usage."]
-                  : ["The right stack.", "For the right job."]
-              }
-            />
-          </h2>
-        </div>
-        <p>
-          {lang === "fr"
-            ? "Un socle full-stack, enrichi sur le terrain. Chaque outil est relié à un usage concret."
-            : "A full-stack foundation, strengthened in practice. Every tool connects to a real use case."}
-        </p>
-      </Reveal>
-      <TechMarquee />
-      <Reveal className="universe-cta" at={10}>
-        <p>
-          {lang === "fr"
-            ? "Toutes les technologies de mes projets, reliées entre elles : où je les ai utilisées, et avec quoi."
-            : "Every technology from my projects, connected: where I used each one, and with what."}
-        </p>
+      {/* Le nom est écrit dessous : le logo n'a rien à ajouter. */}
+      <img
+        src={tech.logo}
+        alt=""
+        width={tech.width}
+        height={tech.height}
+        loading="lazy"
+        decoding="async"
+        draggable="false"
+      />
+    </span>
+    <span className="tech-name">{tech.name}</span>
+  </li>
+);
+
+/** Sur téléphone, la première rangée porte aussi les logos de la seconde, qui
+ *  n'est alors pas affichée : chaque logo n'est lu qu'une fois. */
+const Rows = memo(() => {
+  const [first, second] = technologies;
+  return (
+    <>
+      <div className="band-row">
+        <ul>
+          {TURNS.map((turn) => [
+            ...first.map((tech) => (
+              <Tech
+                key={turn + tech.name}
+                tech={tech}
+                copy={turn > 0}
+                phone={false}
+              />
+            )),
+            ...(turn < 2 ? second : []).map((tech) => (
+              <Tech key={turn + tech.name} tech={tech} copy={turn > 0} phone />
+            )),
+          ])}
+        </ul>
+      </div>
+      <div className="band-row">
+        <ul>
+          {TURNS.map((turn) =>
+            second.map((tech) => (
+              <Tech
+                key={turn + tech.name}
+                tech={tech}
+                copy={turn > 0}
+                phone={false}
+              />
+            )),
+          )}
+        </ul>
+      </div>
+    </>
+  );
+});
+Rows.displayName = "Rows";
+
+/** Pause au survol d'une rangée, avec le bouton, et tant que le bouton a le
+ *  focus du clavier. Après un choix au bouton, c'est ce choix qui compte. */
+export default function SkillsSection() {
+  const { t } = useT();
+  const band = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [held, setHeld] = useState(false);
+  useBand(band, paused || held);
+  // Le même bouton arrête aussi les vagues : tout ce qui bouge tout seul.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-still", paused);
+  }, [paused]);
+  return (
+    <section id="competences" className="skills" aria-labelledby="skills-title">
+      <div className="skills-head">
+        <h2 id="skills-title" tabIndex={-1}>
+          {t.skills.title}
+        </h2>
         <button
           type="button"
-          className="universe-open"
-          onClick={() => setUniverseOpen(true)}
-          onPointerEnter={loadUniverse}
-          onFocus={loadUniverse}
+          className="band-toggle"
+          aria-label={paused ? t.skills.play : t.skills.pause}
+          onFocus={(event) =>
+            setHeld(event.currentTarget.matches(":focus-visible"))
+          }
+          onBlur={() => setHeld(false)}
+          onClick={() => {
+            setPaused(!paused);
+            setHeld(false);
+          }}
         >
-          <Orbit size={18} aria-hidden="true" />
-          {lang === "fr"
-            ? "Explorer mon univers tech"
-            : "Explore my tech universe"}
-          <ArrowUpRight size={18} aria-hidden="true" />
+          {paused ? (
+            <Play size={20} aria-hidden="true" />
+          ) : (
+            <Pause size={20} aria-hidden="true" />
+          )}
         </button>
-      </Reveal>
-      {universeOpen !== null && (
-        <Suspense fallback={null}>
-          <TechUniverse
-            open={universeOpen}
-            onClose={() => setUniverseOpen(false)}
-          />
-        </Suspense>
-      )}
+      </div>
+      <div
+        ref={band}
+        className="band"
+        role="group"
+        aria-label={t.skills.label}
+        data-paused={paused || held || undefined}
+      >
+        <Rows />
+      </div>
     </section>
   );
 }

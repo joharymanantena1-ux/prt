@@ -21,8 +21,8 @@ const OUT = path.join(SRC, "logos");
 
 // `light` : la marque est claire sur fond sombre (on garde la luminance).
 // Sinon la marque est sombre sur fond clair et on inverse — ce qui traduit
-// fidèlement les logos « bloc de couleur + typo en réserve » (Paul Beuscher,
-// ERPNext) en bloc plein à typo évidée.
+// fidèlement les logos « bloc de couleur + typo en réserve » (Paul Beuscher)
+// en bloc plein à typo évidée.
 const LOGOS = [
   // `scale` réduit les marques carrées : à hauteur égale, un carré pèse plus
   // qu'un logotype large.
@@ -39,15 +39,6 @@ const LOGOS = [
   { file: "fingerinthenose.png", out: "finger-in-the-nose", light: true },
   { file: "konecta.png", out: "konecta", light: false },
   { file: "OTA.avif", out: "ota", light: true, scale: 0.82 },
-  { file: "daybyday.png", out: "daybyday", light: false },
-  // « E » blanc sur aplat bleu (lum 128) : on ne garde que le E.
-  {
-    file: "erpnext_official_logo.jpeg",
-    out: "erpnext",
-    light: true,
-    threshold: 185,
-    scale: 0.8,
-  },
   // « odoo » blanc sur aplat violet (lum 94).
   { file: "odoo.svg", out: "odoo", light: true, threshold: 175, scale: 0.9 },
   // Marques du suivi Paid Media : logos officiels vectoriels, sur fond
@@ -156,7 +147,9 @@ for (const {
   const top = Math.round((BOX_H - box.height) / 2);
 
   const file_out = path.join(OUT, `${out}.png`);
-  const written = await sharp(trimmed)
+  // Le RGB est un aplat noir : seul l'alpha porte la forme. 16 niveaux de bord
+  // suffisent à l'œil, et le fichier est deux fois plus léger.
+  const { data: shape, info: frame } = await sharp(trimmed)
     .extend({
       left,
       top,
@@ -164,9 +157,13 @@ for (const {
       bottom: BOX_H - box.height - top,
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     })
-    // Le RGB est un aplat noir : seul l'alpha porte la forme. On sort donc un
-    // PNG gris+alpha (2 canaux au lieu de 4) et une palette réduite.
-    .toColourspace("b-w")
+    .ensureAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let i = 3; i < shape.length; i += 4)
+    shape[i] = Math.round(shape[i] / 17) * 17;
+  const written = await sharp(shape, { raw: frame })
     .png({ compressionLevel: 9, effort: 10, palette: true, colours: 32 })
     .toFile(file_out);
 

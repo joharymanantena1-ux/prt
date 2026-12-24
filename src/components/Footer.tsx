@@ -1,22 +1,17 @@
-import { ArrowUp } from "lucide-react";
 import { useT } from "@/i18n";
+import Logo from "@/components/Logo";
+import { openCookieSettings } from "@/cookies";
+
 export default function Footer() {
-  const { lang, t } = useT();
+  const { t } = useT();
   return (
-    <footer className="site-footer shell">
-      <a href="#accueil" className="wordmark" aria-label={t("nav.backHome")}>
-        jm<span>.</span>
-      </a>
-      <p>© {new Date().getFullYear()} Johary Manantena</p>
-      <p className="footer-note">
-        {lang === "fr"
-          ? "Pensé avec soin. Développé avec intention."
-          : "Thoughtfully designed. Purposefully built."}
-      </p>
-      <a href="#accueil" className="text-link">
-        {t("footer.backToTop")}
-        <ArrowUp size={16} />
-      </a>
+    <footer className="footer">
+      <Logo />
+      <p>© {__BUILD_YEAR__} Johary Manantena</p>
+      <button type="button" onClick={openCookieSettings}>
+        {t.cookies.settings}
+      </button>
+      <a href="#accueil">{t.footer.top}</a>
     </footer>
   );
 }

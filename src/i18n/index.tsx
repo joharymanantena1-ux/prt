@@ -1,84 +1,73 @@
 import {
   createContext,
-  useContext,
-  useState,
-  useEffect,
   useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
   type ReactNode,
 } from "react";
-import { fr } from "./fr";
-import { en } from "./en";
+import type { Dict } from "./fr";
+import { dicts, pathFor, routeOf, type Lang, type Route } from "./routes";
 
-export type Lang = "fr" | "en";
-type Dict = typeof fr;
-
-const dicts: Record<Lang, Dict> = { fr, en };
-const STORAGE_KEY = "portfolio-lang";
-
-/* Read a dot-path ("hero.ctaProjects") out of a nested dict. */
-const getNested = (obj: unknown, path: string): unknown =>
-  path
-    .split(".")
-    .reduce<unknown>(
-      (acc, k) => (acc == null ? acc : (acc as Record<string, unknown>)[k]),
-      obj,
-    );
-
-interface Ctx {
-  lang: Lang;
-  setLang: (l: Lang) => void;
-  t: (path: string) => string;
+interface Ctx extends Route {
+  t: Dict;
+  /** Ouvre l'accueil dans une langue sans recharger la page. */
+  openHome: (lang: Lang, hash?: string) => void;
 }
-
 const LanguageContext = createContext<Ctx | null>(null);
 
-export const LanguageProvider = ({ children }: { children: ReactNode }) => {
-  // English by default; a saved choice wins. Read before the first render so
-  // a returning French visitor never sees the English text flash first.
-  const [lang, setLangState] = useState<Lang>(() => {
-    try {
-      return localStorage.getItem(STORAGE_KEY) === "fr" ? "fr" : "en";
-    } catch {
-      return "en";
-    }
-  });
+export function LanguageProvider({
+  initial,
+  children,
+}: {
+  initial: Route;
+  children: ReactNode;
+}) {
+  const [route, setRoute] = useState(initial);
+  const { page, lang } = route;
 
-  // Keep <html lang> in sync for a11y / SEO.
   useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+    if (page !== "home") return;
+    // Réécrire la même langue ferait recalculer les styles de toute la page.
+    if (document.documentElement.lang !== lang)
+      document.documentElement.lang = lang;
+    document.title = dicts[lang].meta.title;
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute("content", dicts[lang].meta.description);
+  }, [page, lang]);
 
-  const setLang = useCallback((l: Lang) => {
-    setLangState(l);
-    localStorage.setItem(STORAGE_KEY, l);
+  useEffect(() => {
+    const sync = () => {
+      const next = routeOf(window.location.pathname);
+      setRoute((now) =>
+        now.page === next.page && now.lang === next.lang ? now : next,
+      );
+    };
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
   }, []);
 
-  const t = useCallback(
-    (path: string) => {
-      const val = getNested(dicts[lang], path);
-      if (typeof val === "string") return val;
-      const fallback = getNested(fr, path); // fall back to FR, then the key itself
-      return typeof fallback === "string" ? fallback : path;
-    },
-    [lang],
-  );
+  const openHome = useCallback((next: Lang, hash = "") => {
+    window.history.pushState(null, "", pathFor(next) + hash);
+    setRoute({ page: "home", lang: next });
+  }, []);
 
+  const value = useMemo(
+    () => ({ page, lang, t: dicts[lang], openHome }),
+    [page, lang, openHome],
+  );
   return (
-    <LanguageContext.Provider value={{ lang, setLang, t }}>
+    <LanguageContext.Provider value={value}>
       {children}
     </LanguageContext.Provider>
   );
-};
+}
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const useT = () => {
+export function useT(): Ctx {
   const ctx = useContext(LanguageContext);
-  if (!ctx) throw new Error("useT must be used within a LanguageProvider");
+  if (!ctx) throw new Error("useT must be used within LanguageProvider");
   return ctx;
-};
-
-/* Inline bilingual data fields: `tx({fr,en}, lang)`, or pass-through a plain string. */
-export type Bi = string | { fr: string; en: string };
-// eslint-disable-next-line react-refresh/only-export-components
-export const tx = (v: Bi, lang: Lang): string =>
-  typeof v === "string" ? v : v[lang];
+}

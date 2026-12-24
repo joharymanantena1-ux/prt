@@ -1,46 +1,109 @@
-/* UI (chrome) strings in English — mirrors the shape of `fr`. Data content
-   (projects, experience…) is translated inline via `tx({fr,en})`. */
-export const en = {
-  common: {
-    portraitAlt: "Johary Manantena, full-stack developer",
-  },
-  cookies: {
-    aria: "Cookie consent",
-    refuse: "Decline",
-    accept: "Accept",
+import type { Dict } from "./fr";
+
+/* English interface copy, same shape as `fr.ts`. */
+export const en: Dict = {
+  meta: {
+    title: "Johary Manantena | Software Engineer · AI Enthusiast",
+    description:
+      "Johary Manantena, Software Engineer · AI Enthusiast in Antananarivo, Madagascar. Web and mobile applications with React, Node.js, TypeScript, Laravel and Spring Boot.",
   },
   nav: {
+    skipLink: "Skip to content",
+    home: "JM, back to home",
+    main: "Main navigation",
+    projects: "Projects",
+    about: "About",
+    skills: "Skills",
+    contact: "Contact me",
     menu: "Menu",
     openMenu: "Open menu",
     closeMenu: "Close menu",
-    backHome: "Back to home",
-    lightMode: "Switch to light mode",
-    darkMode: "Switch to dark mode",
-    mainNav: "Main navigation",
-    switchLang: "Passer en français",
+    otherLang: "FR",
+    otherLangName: "FR, version française",
   },
   hero: {
-    role: "Full-Stack Developer",
-    ctaProjects: "View my work",
+    role: "Software Engineer",
+    accent: "AI Enthusiast",
+    photoAlt: "Johary Manantena, Software Engineer · AI Enthusiast",
+  },
+  projects: {
+    title: "Projects",
+    view: "View project",
+    illustration: "Illustration, not a product screenshot",
+    drawing: "Illustration",
+    previousProject: "Previous project",
+    nextProject: "Next project",
+    challenge: "Challenge",
+    contribution: "Contribution",
+    outcome: "Outcome",
+    stack: "Project technologies",
+    visit: "Visit website",
+    previous: "Previous",
+    next: "Next",
+    close: "Close",
+    browse: "Move between projects",
+    others: "Other projects",
+    showAll: "Show all",
+    showLess: "Show less",
+    newTab: "new tab",
+  },
+  about: {
+    title: "About",
+    before: "I build applications ",
+    accent: "end to end",
+    after:
+      " in Antananarivo, and I’m studying artificial intelligence, at ESTIA and with Google Cloud.",
+    cv: "Download my CV",
+    path: "Experience",
+    steps: [
+      {
+        when: "Since Apr 2026",
+        where: "Regard & Beauty, for BeautyBay",
+        what: "Developer",
+      },
+      {
+        when: "Jan to Mar 2026",
+        where: "Levitation",
+        what: "Frontend developer",
+      },
+      {
+        when: "Sep to Dec 2025",
+        where: "Konecta Madagascar",
+        what: "Internship",
+      },
+      {
+        when: "In progress",
+        where: "ESTIA, online",
+        what: "Master’s BIHAR",
+      },
+      {
+        when: "2022 to 2025",
+        where: "IT-University",
+        what: "Bachelor’s in Computer Science",
+      },
+    ],
+  },
+  skills: {
+    title: "Skills",
+    label: "Technologies used",
+    pause: "Pause",
+    play: "Play",
   },
   contact: {
-    name: "Name",
-    namePh: "Your name",
-    email: "Email",
-    emailPh: "you@email.com",
-    subject: "Subject",
-    subjectPh: "What’s it about",
-    message: "Message",
-    messagePh: "Describe your project...",
-    consent:
-      "I agree that my information (name and email) is used only to answer my request. No data is shared with third parties.",
-    send: "Send message",
-    sending: "Sending…",
-    successMsg:
-      "Thanks for your message. I’ll get back to you as soon as possible.",
-    errorMsg: "Sending failed. Check your connection or email me directly.",
+    title: "Let’s talk.",
+    line: "A team to join, a product to evolve or an idea to bring to life.",
+    write: "Email me",
+    subject: "Contact from your portfolio",
+    copy: "Copy address",
+    copied: "Address copied",
   },
-  footer: {
-    backToTop: "Back to top",
+  cookies: {
+    label: "Cookie consent",
+    text: "Measure visits with Google Analytics?",
+    refuse: "Decline",
+    accept: "Accept",
+    settings: "Cookies",
   },
+  footer: { top: "Back to top" },
+  crash: { title: "The page could not be displayed.", reload: "Reload" },
 };

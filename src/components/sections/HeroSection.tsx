@@ -1,136 +1,88 @@
-import { ArrowDown, ArrowUpRight } from "lucide-react";
+import { useRef } from "react";
 import { useT } from "@/i18n";
-import { lazy, Suspense, type CSSProperties } from "react";
-import ScrambleText from "@/components/hero/ScrambleText";
-import { useIntroDone } from "@/components/hero/useIntroDone";
+import ContactLink from "@/components/ContactLink";
+import { RIBBON, RIBBON_BOX } from "@/components/Logo";
+import { useRelief } from "@/motion/useRelief";
+import {
+  PORTRAIT_AVIF,
+  PORTRAIT_HEIGHT,
+  PORTRAIT_SIZES,
+  PORTRAIT_WEBP,
+  PORTRAIT_WIDTH,
+} from "@/portrait";
 
-/* Effets d'introduction (gouttes d'eau, portrait en particules) : chargés à
-   part — ils enrichissent le hero, ils ne doivent pas retarder son affichage
-   (le portrait est l'élément LCP). */
-const WaterRipples = lazy(() => import("@/components/hero/WaterRipples"));
-const ParticlePortrait = lazy(
-  () => import("@/components/hero/ParticlePortrait"),
-);
-
-/* Le CV est hébergé sur Google Drive : il se met à jour en remplaçant le
-   fichier sur Drive, sans redéployer le site. */
-const CV =
-  "https://drive.google.com/file/d/1rvQizqBlXMcc6s2hv2QBF1QVL8OZoxXD/view?usp=sharing";
-
+/** Une seule scène : fond forêt, ruban JM ton sur ton, portrait détouré, textes. */
 export default function HeroSection() {
-  const { lang, t } = useT();
-  const introDone = useIntroDone();
-  const lines =
-    lang === "fr"
-      ? ["Du code.", "Du sens.", "De l’impact."]
-      : ["Code.", "Purpose.", "Real impact."];
+  const { t } = useT();
+  const figure = useRef<HTMLDivElement>(null);
+  useRelief(figure);
   return (
-    <section id="accueil" className="hero shell" aria-labelledby="hero-title">
-      <Suspense fallback={null}>
-        <WaterRipples />
-      </Suspense>
-      <div className="hero-topline eyebrow">
-        <ScrambleText
-          text={`${t("hero.role")} / Web & Mobile`}
-          start={introDone}
-        />
-        <span className="hero-edition">
-          <ScrambleText text="Portfolio — 2026" start={introDone} delay={150} />
-        </span>
-      </div>
-      <div className="hero-composition">
-        <div className="hero-copy">
-          <p className="hero-intro">
-            Johary Manantena <span aria-hidden="true">↘</span>
-          </p>
-          <h1
-            id="hero-title"
-            className="hero-title"
-            aria-label={lines.join(" ")}
+    <section
+      id="accueil"
+      className="landing"
+      aria-labelledby="hero-title"
+      // Le hero reste sous les projets qui montent : y revenir au clavier le
+      // remontre.
+      onFocus={(event) => {
+        if (event.target.matches(":focus-visible"))
+          window.scrollTo({ top: 0, behavior: "instant" });
+      }}
+    >
+      <div className="hero">
+        <div className="hero-stage">
+          <svg
+            className="hero-jm"
+            viewBox={RIBBON_BOX}
+            aria-hidden="true"
+            focusable="false"
           >
-            {lines.map((line, index) => (
-              <span className="hero-line" key={line} aria-hidden="true">
-                <span style={{ "--line": index } as CSSProperties}>{line}</span>
-              </span>
-            ))}
-          </h1>
-          <p className="hero-description">
-            {lang === "fr"
-              ? "Je transforme les besoins métier en applications web et mobile. De l’architecture à l’interface, avec le souci du détail."
-              : "I turn business needs into web and mobile applications. From architecture to interface, with an eye for detail."}
-          </p>
-          <div className="hero-actions">
-            <a href="#projets" className="button-primary">
-              {t("hero.ctaProjects")}
-              <ArrowDown size={18} />
-            </a>
-            <a
-              href={CV}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-link"
-            >
-              {lang === "fr" ? "Mon CV" : "My résumé"}
-              <ArrowUpRight size={17} />
-            </a>
-          </div>
-        </div>
-        <figure className="hero-portrait">
-          <div className="portrait-art" aria-hidden="true">
-            <span className="portrait-orbit orbit-one" />
-            <span className="portrait-orbit orbit-two" />
-            <span className="portrait-cross">+</span>
-            <span className="portrait-type">JM</span>
-          </div>
-          <picture>
-            <source
-              type="image/avif"
-              srcSet="/portrait/johary-440.avif 440w, /portrait/johary-880.avif 880w"
-              sizes="(max-width: 767px) 200px, (max-width: 1199px) 38vw, 460px"
-            />
-            <source
-              type="image/webp"
-              srcSet="/portrait/johary-440.webp 440w, /portrait/johary-880.webp 880w"
-              sizes="(max-width: 767px) 200px, (max-width: 1199px) 38vw, 460px"
-            />
-            <img
-              src="/portrait/johary-440.webp"
-              alt={t("common.portraitAlt")}
-              width="440"
-              height="694"
-              fetchPriority="high"
-              decoding="async"
-            />
-          </picture>
-          <Suspense fallback={null}>
-            <ParticlePortrait />
-          </Suspense>
-          <figcaption>
-            <span className="eyebrow">
-              <ScrambleText
-                text="Antananarivo, MG"
-                start={introDone}
-                delay={350}
+            <path pathLength="1" d={RIBBON} />
+            {/* Ouverture : un fil citron trace le ruban, puis s'efface. */}
+            <path className="hero-thread" pathLength="1" d={RIBBON} />
+          </svg>
+          <div className="hero-figure" ref={figure}>
+            <picture>
+              <source
+                type="image/avif"
+                srcSet={PORTRAIT_AVIF}
+                sizes={PORTRAIT_SIZES}
               />
+              <source
+                type="image/webp"
+                srcSet={PORTRAIT_WEBP}
+                sizes={PORTRAIT_SIZES}
+              />
+              <img
+                src="/images/portrait-800.webp"
+                alt={t.hero.photoAlt}
+                width={PORTRAIT_WIDTH}
+                height={PORTRAIT_HEIGHT}
+                // React 18 n'écrit cet attribut qu'en minuscules.
+                {...{ fetchpriority: "high" }}
+              />
+            </picture>
+          </div>
+          <span className="hero-shade" aria-hidden="true" />
+        </div>
+        <div className="hero-copy">
+          <h1 id="hero-title">
+            <span className="line">
+              <span>Johary </span>
             </span>
-            <span className="portrait-caption">
-              {lang === "fr"
-                ? "Un esprit curieux.\nDes solutions concrètes."
-                : "A curious mind.\nPractical solutions."}
+            <span className="line">
+              <span>Manantena</span>
             </span>
-            <ArrowUpRight size={22} aria-hidden="true" />
-          </figcaption>
-        </figure>
+          </h1>
+          <p className="hero-role">
+            <span>{t.hero.role}</span>
+            <span className="hero-dot"> · </span>
+            <em>{t.hero.accent}</em>
+          </p>
+          <ContactLink className="is-solid" />
+        </div>
       </div>
-      <div className="hero-foot">
-        <span className="eyebrow">
-          React · TypeScript · Node.js · React Native
-        </span>
-        <a href="#projets" className="eyebrow">
-          {lang === "fr" ? "La suite, en projets" : "Discover the work"}
-          <ArrowDown size={14} />
-        </a>
-      </div>
+      {/* Fin du hero, pour la barre (motion/hooks.ts). */}
+      <span className="hero-end" aria-hidden="true" />
     </section>
   );
 }
