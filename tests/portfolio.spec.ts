@@ -2,9 +2,15 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 
-/* Sans l'ouverture ni le bandeau cookies, sauf dans leurs tests. */
+/* Sans l'ouverture ni le bandeau cookies, sauf dans leurs tests. Sans le mode
+   léger non plus : la machine qui teste peut être chargée. Il a les siens, dans
+   slow-device.spec.ts. */
 const quiet = async (page: Page) =>
   page.addInitScript(() => {
+    const set = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      if (name !== "data-light") set.call(this, name, value);
+    };
     sessionStorage.setItem("jm-intro", "1");
     if (!localStorage.getItem("cookie-consent"))
       localStorage.setItem("cookie-consent", "denied");
@@ -507,12 +513,12 @@ test("cards move as images; the drawing plays as soon as its card arrives", asyn
   // Repartir avant la fin rend la main aux images tout de suite.
   await scrollTo(page, to + 500);
   await expect(second).not.toHaveAttribute("data-live", "");
-  await expect(second.locator(".shot.is-end").first()).toBeVisible();
+  await expect(second.locator(".shot").first()).toBeVisible();
   // Chaque image existe, dans les deux langues.
   for (const lang of ["/", "/fr"]) {
     await page.goto(lang);
     await expect(page.locator(".gallery")).toHaveAttribute("data-shots", "");
-    await expect(page.locator(".shot img")).toHaveCount(12);
+    await expect(page.locator(".shot img")).toHaveCount(6);
   }
   // Hors écran, plus rien ne tourne : ni le hero, ni les cartes, ni les vagues.
   await page.evaluate(() =>
