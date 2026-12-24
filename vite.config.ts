@@ -4,13 +4,21 @@ import { existsSync, readFileSync } from "fs";
 import path from "path";
 
 const dist = path.resolve(__dirname, "dist");
+/* La même politique de sécurité qu'en ligne : les tests passent dessous. */
+const policy: string = JSON.parse(
+  readFileSync(path.resolve(__dirname, "vercel.json"), "utf8"),
+)
+  .headers.flatMap((rule: { headers: unknown[] }) => rule.headers)
+  .find(
+    (header: { key: string }) => header.key === "Content-Security-Policy",
+  ).value;
 
 /**
  * Deux adresses, un seul code : / (anglais) et /fr (français).
  * - `npm run dev` : /fr et les adresses inconnues servent index.html, avec le
  *   <head> de la bonne page.
  * - `npm run preview` : une adresse inconnue répond 404.html avec le statut
- *   404, comme Vercel.
+ *   404, comme Vercel, et la politique de sécurité de vercel.json s'applique.
  */
 const pages = (): Plugin => ({
   name: "pages",
@@ -40,6 +48,10 @@ const pages = (): Plugin => ({
     };
   },
   configurePreviewServer(server) {
+    server.middlewares.use((_, res, next) => {
+      res.setHeader("Content-Security-Policy", policy);
+      next();
+    });
     return () => {
       server.middlewares.use((req, res, next) => {
         const { pathname } = new URL(req.url ?? "/", "http://localhost");

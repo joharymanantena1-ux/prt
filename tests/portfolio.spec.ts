@@ -128,6 +128,47 @@ test("the content follows the brief: order, one main action, banned words", asyn
   }
 });
 
+test("the security policy blocks injected scripts, not the site or its analytics", async ({
+  page,
+}) => {
+  const refused: string[] = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text()))
+      refused.push(message.text());
+  });
+  // Aucune mesure réelle ne part : Google est remplacé par un script vide.
+  let asked = 0;
+  await page.route(/googletagmanager\.com/, (route) => {
+    asked++;
+    return route.fulfill({ contentType: "text/javascript", body: "" });
+  });
+  const response = await page.goto("/fr");
+  const policy = response!.headers()["content-security-policy"];
+  const scripts = policy.match(/script-src ([^;]+)/)![1];
+  expect(scripts).not.toMatch(/unsafe/);
+  await expect(page.locator("html")).toHaveClass(/js/);
+  expect(asked).toBe(0);
+  await page.evaluate(() => {
+    localStorage.setItem("cookie-consent", "granted");
+  });
+  await page.reload();
+  await expect.poll(() => asked).toBe(1);
+  expect(refused).toEqual([]);
+
+  // Un script glissé dans la page ne s'exécute pas.
+  await page.evaluate(() => {
+    const script = document.createElement("script");
+    script.textContent = "window.injected = true";
+    document.body.append(script);
+    const image = document.createElement("img");
+    image.setAttribute("onerror", "window.injected = true");
+    image.src = "data:,";
+    document.body.append(image);
+  });
+  await expect.poll(() => refused.length).toBeGreaterThan(0);
+  expect(await page.evaluate(() => "injected" in window)).toBe(false);
+});
+
 test("no phone number is left in the code or in the built files", () => {
   const files = (folder: string): string[] =>
     readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
@@ -1073,6 +1114,8 @@ test("hero: the image stays when WebGL is refused or useless", async ({
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/fr");
+  // Le site a démarré : avant, personne n'écoute la souris.
+  await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
   const chunk = page.waitForResponse(/relief-.*\.js/);
   await page.mouse.move(300, 300);
   await page.mouse.move(400, 300);

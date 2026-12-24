@@ -4,6 +4,9 @@
  * et, quand l'adresse publique est connue, dist/sitemap.xml et la ligne
  * Sitemap de robots.txt. L'adresse vient de VITE_SITE_URL, sinon de
  * VERCEL_PROJECT_PRODUCTION_URL, que Vercel fournit au build.
+ *
+ * Le script écrit dans index.html n'est accepté par le navigateur que si son
+ * empreinte est dans vercel.json. Le build s'arrête si elle n'y est plus.
  */
 import { createHash } from "node:crypto";
 import { appendFile, readFile, rm, writeFile } from "node:fs/promises";
@@ -33,6 +36,17 @@ const fill = (html, mark, value) => {
   if (!html.includes(mark)) throw new Error(`index.html : ${mark} introuvable`);
   return html.replace(mark, () => value);
 };
+const vercelConfig = await readFile(path.join(ROOT, "vercel.json"), "utf8");
+for (const [, attributes, code] of template.matchAll(
+  /<script([^>]*)>([\s\S]*?)<\/script>/g,
+)) {
+  if (/\ssrc=/.test(attributes)) continue;
+  const hash = `'sha256-${createHash("sha256").update(code).digest("base64")}'`;
+  if (!vercelConfig.includes(hash))
+    throw new Error(
+      `index.html a changé : dans vercel.json (script-src), mettre ${hash}`,
+    );
+}
 const pages = [
   ["index.html", { page: "home", lang: "en" }],
   ["fr.html", { page: "home", lang: "fr" }],

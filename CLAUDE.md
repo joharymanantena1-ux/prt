@@ -37,6 +37,9 @@ the owner, and a test checks it.
   `404.html` at build time with [src/entry-server.tsx](src/entry-server.tsx), then
   [src/main.tsx](src/main.tsx) hydrates them. So the first render must not read
   `window`, storage or the date: do it in an effect.
+- The security policy is in [vercel.json](vercel.json) and `npm run preview` applies it.
+  No inline script is allowed except the one of `index.html`, by its hash: change that
+  script and the build stops and prints the new hash to copy.
 - [src/head.ts](src/head.ts) makes titles, sharing tags and structured data. Absolute
   addresses, the sitemap and `hreflang` need `VITE_SITE_URL` or Vercel's
   `VERCEL_PROJECT_PRODUCTION_URL`, so they are absent from a local build.
