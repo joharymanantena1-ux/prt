@@ -10,8 +10,8 @@
  *   3. Retourne { result: "success" } — ce que le proxy attend.
  *
  * ─── INSTALLATION (5 min, à faire une seule fois) ───────────────────────────
- *   1. Ouvre ton Sheet :
- *      https://docs.google.com/spreadsheets/d/1JVqFwAQajfMIzm1ob9tOCgxq4QykpeFGmbDI3v0h2_U/edit
+ *   1. Ouvre ton Sheet. Vérifie son partage : Partager → Accès général → Limité.
+ *      Ne mets jamais son lien ici, le dépôt est public.
  *   2. Menu  Extensions → Apps Script.
  *   3. Supprime le code par défaut, colle CE fichier en entier.
  *   4. (Facultatif) Change NOTIFY_EMAIL ci-dessous pour recevoir les notifs ailleurs.
@@ -36,6 +36,14 @@ var NOTIFY_EMAIL = "";                   // laisse vide = utilise ton email de c
 var TIMEZONE     = "Indian/Antananarivo"; // fuseau pour l'horodatage
 var BRAND        = "#14b8a6";            // teal — accent du portfolio (en-têtes)
 
+// Limite commune à tous les serveurs Vercel. Elle protège aussi le quota
+// d'emails du compte Google.
+var LIMIT_WINDOW = 600; // secondes (10 min)
+var LIMIT_TOTAL  = 30;  // messages acceptés par période, tous visiteurs réunis
+
+// Mêmes longueurs maximales que le formulaire et api/contact.mjs.
+var MAX_LENGTH = { name: 120, email: 254, subject: 200, message: 10000 };
+
 var HEADERS = ["Date", "Nom", "Email", "Sujet", "Message", "Statut"];
 
 // ── Endpoint POST (appelé par le proxy Vercel) ───────────────────────────────
@@ -43,26 +51,84 @@ function doPost(e) {
   try {
     var data = parsePayload(e);
 
-    var name    = (data.name    || "").toString().trim();
-    var email   = (data.email   || "").toString().trim();
-    var subject = (data.subject || "").toString().trim();
-    var message = (data.message || "").toString().trim();
+    var name    = cleanField(data.name,    MAX_LENGTH.name);
+    var email   = cleanField(data.email,   MAX_LENGTH.email);
+    var subject = cleanField(data.subject, MAX_LENGTH.subject);
+    var message = cleanField(data.message, MAX_LENGTH.message);
 
     if (!name || !email || !message) {
       return jsonOut({ result: "error", reason: "missing_fields" });
     }
+    if (isRateLimited()) {
+      return jsonOut({ result: "error", reason: "rate_limited" });
+    }
 
-    var sheet = getOrCreateSheet();
-    var when  = new Date();
+    var when = new Date();
+    saveMessage([when, name, email, subject, message, "Nouveau"]);
 
-    sheet.appendRow([when, name, email, subject, message, "Nouveau"]);
-    styleLastRow(sheet);
-
-    notify(name, email, subject, message, when);
+    // Le message est enregistré : un quota d'emails dépassé ne doit pas faire
+    // croire au visiteur que l'envoi a échoué.
+    try {
+      notify(name, email, subject, message, when);
+    } catch (mailError) {
+      console.error("Notification non envoyée : " + mailError);
+    }
 
     return jsonOut({ result: "success" });
   } catch (err) {
-    return jsonOut({ result: "error", reason: String(err) });
+    console.error(err);
+    return jsonOut({ result: "error", reason: "internal_error" });
+  }
+}
+
+// ── Sécurité ─────────────────────────────────────────────────────────────────
+// Texte brut, sans l'apostrophe de protection que le proxy ajoute déjà.
+function cleanField(value, max) {
+  return String(value == null ? "" : value)
+    .trim()
+    .replace(/^'(?=[=+\-@])/, "")
+    .slice(0, max);
+}
+
+// Une cellule qui commence par = + - ou @ devient une formule. L'apostrophe
+// demande à Sheets de la garder en texte ; elle ne s'affiche pas.
+function asPlainText(value) {
+  return typeof value === "string" && /^[=+\-@]/.test(value) ? "'" + value : value;
+}
+
+// Compte les messages de la période en cours, sous verrou.
+function isRateLimited() {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var cache = CacheService.getScriptCache();
+    var key = "messages-" + Math.floor(Date.now() / 1000 / LIMIT_WINDOW);
+    var count = Number(cache.get(key) || 0);
+    if (count >= LIMIT_TOTAL) return true;
+    cache.put(key, String(count + 1), LIMIT_WINDOW);
+    return false;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Écriture + mise en forme sous verrou : deux messages simultanés ne se
+// mélangent pas (la mise en forme vise la dernière ligne).
+function saveMessage(values) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sheet = getOrCreateSheet();
+    sheet.appendRow(values.map(asPlainText));
+    // Le message est écrit : un souci de style ne doit pas annuler le succès.
+    try {
+      styleLastRow(sheet, values[2]);
+    } catch (styleError) {
+      console.error("Mise en forme incomplète : " + styleError);
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
   }
 }
 
@@ -121,7 +187,7 @@ function applyHeader(sheet) {
 }
 
 // ── Mise en forme de la dernière ligne ajoutée ───────────────────────────────
-function styleLastRow(sheet) {
+function styleLastRow(sheet, email) {
   var row = sheet.getLastRow();
   var range = sheet.getRange(row, 1, 1, HEADERS.length);
 
@@ -135,11 +201,13 @@ function styleLastRow(sheet) {
   // Date lisible.
   sheet.getRange(row, 1).setNumberFormat("dd/mm/yyyy hh:mm");
 
-  // Email cliquable.
-  var email = sheet.getRange(row, 3).getValue();
-  if (email) {
-    sheet.getRange(row, 3).setFormula('=HYPERLINK("mailto:' + email + '";"' + email + '")');
-  }
+  // Email cliquable, par un lien et non par une formule.
+  sheet.getRange(row, 3).setRichTextValue(
+    SpreadsheetApp.newRichTextValue()
+      .setText(email)
+      .setLinkUrl("mailto:" + encodeURIComponent(email).replace("%40", "@"))
+      .build()
+  );
 
   // Statut « Nouveau » mis en valeur (badge teal).
   sheet.getRange(row, 6)
@@ -168,7 +236,7 @@ function notify(name, email, subject, message, when) {
       '</div>' +
       '<div style="border:1px solid #e2e8f0;border-top:none;border-radius:0 0 10px 10px;padding:22px;">' +
         row("Nom", escapeHtml(name)) +
-        row("Email", '<a href="mailto:' + escapeHtml(email) + '" style="color:#0f766e;">' + escapeHtml(email) + '</a>') +
+        row("Email", '<a href="mailto:' + escapeHtml(encodeURIComponent(email).replace("%40", "@")) + '" style="color:#0f766e;">' + escapeHtml(email) + '</a>') +
         (subject ? row("Sujet", escapeHtml(subject)) : "") +
         '<div style="margin-top:14px;padding-top:14px;border-top:1px solid #e2e8f0;">' +
           '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin-bottom:6px;">Message</div>' +

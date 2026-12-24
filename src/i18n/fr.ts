@@ -39,7 +39,16 @@ export const fr = {
     successMsg:
       "Merci pour votre message. Je vous répondrai dans les plus brefs délais.",
     errorMsg:
-      "Erreur d’envoi. Vérifiez votre connexion ou écrivez-moi directement par email.",
+      "Erreur d’envoi : le message n’est pas parti. Réessayez ou écrivez-moi directement par email.",
+    errorNetwork:
+      "Le message n’est pas parti. Vérifiez votre connexion, puis réessayez.",
+    errorTimeout:
+      "La réponse tarde trop, et je ne sais pas si le message est arrivé. Écrivez-moi plutôt par email.",
+    errorEmail: "Cette adresse email semble incorrecte. Vérifiez-la.",
+    errorMissing: "Il manque votre nom, votre email ou votre message.",
+    errorTooLong: "Le message est trop long. Raccourcissez-le, puis réessayez.",
+    errorLimit:
+      "Trop de messages envoyés en peu de temps. Réessayez dans dix minutes ou écrivez-moi par email.",
   },
   footer: {
     backToTop: "Retour en haut",

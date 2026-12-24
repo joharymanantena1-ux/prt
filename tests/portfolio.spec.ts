@@ -801,13 +801,59 @@ for (const status of ["success", "failure"] as const) {
       status === "success" ? "Merci" : "Erreur",
     );
     expect(payload?.name).toBe("Portfolio QA");
-    expect(payload?.company).toBe("");
+    expect(payload?.hp_ref).toBe("");
+    expect(payload).not.toHaveProperty("company");
     if (status === "failure")
       await expect(page.getByLabel("Message", { exact: true })).not.toHaveValue(
         "",
       );
   });
 }
+
+test("contact form names the problem and accepts a second message", async ({
+  page,
+}) => {
+  const answers = [
+    { status: 422, json: { result: "error", reason: "bad_email" } },
+    { status: 429, json: { result: "error", reason: "rate_limited" } },
+    { status: 504, json: { result: "error", reason: "timeout" } },
+    { status: 200, json: { result: "success" } },
+    { status: 200, json: { result: "success" } },
+  ];
+  await page.route("**/api/contact", (route) =>
+    route.fulfill(answers.shift()!),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Refuser", exact: true }).click();
+  await page.locator(".contact-form-details summary").click();
+  const email = page.getByLabel("Email", { exact: true });
+  const verdict = page.locator("#contact-verdict");
+  const send = page.getByRole("button", { name: "Envoyer le message" });
+  const fill = async () => {
+    await page.getByLabel("Nom", { exact: true }).fill("Portfolio QA");
+    await email.fill("test@example.com");
+    await page.getByLabel("Sujet", { exact: true }).fill("Interface test");
+    await page.getByLabel("Message", { exact: true }).fill("Intercepted.");
+    await page.locator('input[name="consent"]').check();
+  };
+  await fill();
+  await send.click();
+  await expect(verdict).toContainText("adresse email");
+  await expect(email).toBeFocused();
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await send.click();
+  await expect(verdict).toContainText("dix minutes");
+  await send.click();
+  await expect(verdict).toContainText("tarde trop");
+  for (let i = 0; i < 2; i++) {
+    await fill();
+    await expect(verdict).toHaveText("");
+    await send.click();
+    await expect(verdict).toContainText("Merci");
+    await expect(send).toBeFocused();
+  }
+  expect(answers).toHaveLength(0);
+});
 
 for (const width of [390, 1440]) {
   for (const theme of ["dark", "light"]) {

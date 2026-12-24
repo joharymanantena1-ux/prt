@@ -1,0 +1,221 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import vm from "node:vm";
+import { POST } from "../api/contact.mjs";
+
+/* La vraie fonction serveur, avec un faux script Google local : aucun message
+   réel ne part. */
+const good = {
+  name: "Jeanne Test",
+  email: "jeanne@example.com",
+  subject: "Un poste",
+  message: "Bonjour",
+};
+let server: Server;
+let received: Record<string, string>[] = [];
+let answer = '{"result":"success"}';
+let ip = 0;
+
+const send = (body: unknown, headers: Record<string, string> = {}) =>
+  POST(
+    new Request("https://site.test/api/contact", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        host: "site.test",
+        "x-real-ip": `10.0.0.${++ip}`,
+        ...headers,
+      },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
+const verdict = async (response: Response) => [
+  response.status,
+  (await response.json()).reason,
+];
+
+test.beforeAll(async () => {
+  server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      received.push(JSON.parse(body));
+      response.end(answer);
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  process.env.GOOGLE_SCRIPT_URL = `http://127.0.0.1:${port}/exec`;
+});
+test.afterAll(() => {
+  delete process.env.GOOGLE_SCRIPT_URL;
+  server.closeAllConnections();
+  server.close();
+});
+test.beforeEach(() => {
+  received = [];
+  answer = '{"result":"success"}';
+});
+
+test("a company name never blocks a message; the trap never says thank you", async () => {
+  expect((await send({ ...good, company: "Acme" })).status).toBe(200);
+  expect(received).toHaveLength(1);
+  expect(await verdict(await send({ ...good, hp_ref: "x" }))).toEqual([
+    422,
+    "rejected",
+  ]);
+  expect(received).toHaveLength(1);
+});
+
+test("formulas are relayed as plain text and unsafe addresses refused", async () => {
+  await send({
+    name: '=IMPORTXML("https://evil.test")',
+    email: "o'brien+jobs@example.co.uk",
+    subject: "+1",
+    message: "@SUM(A1)\n=2",
+  });
+  expect(received[0]).toEqual({
+    name: `'=IMPORTXML("https://evil.test")`,
+    email: "o'brien+jobs@example.co.uk",
+    subject: "'+1",
+    message: "'@SUM(A1)\n=2",
+  });
+  for (const email of ['a"&A1&"@b.co', "=a@b.co", "a@b", "a b@c.co"])
+    expect(await verdict(await send({ ...good, email }))).toEqual([
+      422,
+      "bad_email",
+    ]);
+  expect(received).toHaveLength(1);
+});
+
+test("each refusal has its own reason and hides internal errors", async () => {
+  expect(await verdict(await send({ ...good, name: " " }))).toEqual([
+    422,
+    "missing_fields",
+  ]);
+  expect(
+    await verdict(await send({ ...good, message: "a".repeat(10001) })),
+  ).toEqual([422, "too_long"]);
+  expect(await verdict(await send("é".repeat(40000)))).toEqual([
+    413,
+    "too_long",
+  ]);
+  expect(await verdict(await send("{"))).toEqual([400, "bad_json"]);
+  expect(
+    await verdict(await send(good, { origin: "https://evil.test" })),
+  ).toEqual([403, "forbidden"]);
+  expect((await send(good, { origin: "https://site.test" })).status).toBe(200);
+  answer = '{"result":"error","reason":"TypeError: secret"}';
+  expect(await verdict(await send(good))).toEqual([502, "upstream_error"]);
+  answer = "<html>quota</html>";
+  expect(await verdict(await send(good))).toEqual([502, "upstream_error"]);
+  answer = '{"result":"error","reason":"rate_limited"}';
+  expect(await verdict(await send(good))).toEqual([429, "rate_limited"]);
+});
+
+test("a silent Google script ends in a timeout, not an endless wait", async () => {
+  const original = AbortSignal.timeout;
+  const silent = createServer(() => {});
+  await new Promise<void>((done) => silent.listen(0, "127.0.0.1", done));
+  const url = process.env.GOOGLE_SCRIPT_URL;
+  process.env.GOOGLE_SCRIPT_URL = `http://127.0.0.1:${(silent.address() as { port: number }).port}/`;
+  let asked = 0;
+  AbortSignal.timeout = (ms) => {
+    asked = ms;
+    return original.call(AbortSignal, 100);
+  };
+  try {
+    expect(await verdict(await send(good))).toEqual([504, "timeout"]);
+    expect(asked).toBe(20000);
+  } finally {
+    AbortSignal.timeout = original;
+    process.env.GOOGLE_SCRIPT_URL = url;
+    silent.closeAllConnections();
+    silent.close();
+  }
+});
+
+test("one visitor is limited to five messages, all visitors to thirty", async () => {
+  const same = { "x-real-ip": "10.9.9.9" };
+  for (let i = 0; i < 5; i++) expect((await send(good, same)).status).toBe(200);
+  const refused = await send(good, same);
+  expect(refused.headers.get("retry-after")).toBe("600");
+  expect(await verdict(refused)).toEqual([429, "rate_limited"]);
+  let accepted = 0;
+  while ((await send(good)).status === 200 && accepted < 40) accepted++;
+  expect(accepted).toBeLessThan(30);
+});
+
+/* Code.gs dans un faux environnement Google : ce qu'il écrit, pas ce que
+   Google en fait. */
+function loadScript({ mailFails = false } = {}) {
+  const rows: unknown[][] = [];
+  const mails: { htmlBody: string }[] = [];
+  const cache = new Map<string, string>();
+  const chain: unknown = new Proxy(() => {}, {
+    get: (_, key) => {
+      if (key === "getLastRow") return () => rows.length + 1;
+      if (key === "appendRow") return (row: unknown[]) => rows.push(row);
+      if (key === "setFormula")
+        return () => {
+          throw new Error("no formula allowed");
+        };
+      return () => chain;
+    },
+    apply: () => chain,
+  });
+  const context = vm.createContext({
+    console: { error() {} },
+    SpreadsheetApp: chain,
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (key: string) => cache.get(key) ?? null,
+        put: (key: string, value: string) => cache.set(key, value),
+      }),
+    },
+    ContentService: {
+      MimeType: {},
+      createTextOutput: (text: string) => ({ setMimeType: () => text }),
+    },
+    Session: { getEffectiveUser: () => ({ getEmail: () => "me@site.test" }) },
+    Utilities: { formatDate: () => "" },
+    MailApp: {
+      sendEmail: (mail: { htmlBody: string }) => {
+        if (mailFails) throw new Error("quota");
+        mails.push(mail);
+      },
+    },
+  });
+  vm.runInContext(readFileSync("google-apps-script/Code.gs", "utf8"), context);
+  const post = (data: unknown) =>
+    JSON.parse(
+      context.doPost({ postData: { contents: JSON.stringify(data) } }),
+    );
+  return { post, rows, mails };
+}
+
+test("Code.gs stores text, survives a mail quota and limits the flow", () => {
+  const script = loadScript();
+  expect(script.post({ ...good, name: "=1+1", message: "'+261 38" })).toEqual({
+    result: "success",
+  });
+  expect(script.rows[0].slice(1)).toEqual([
+    "'=1+1",
+    good.email,
+    good.subject,
+    "'+261 38",
+    "Nouveau",
+  ]);
+  // L'apostrophe de protection n'apparaît pas dans l'email reçu.
+  expect(script.mails[0].htmlBody).toContain(">+261 38<");
+
+  const noMail = loadScript({ mailFails: true });
+  expect(noMail.post(good).result).toBe("success");
+  expect(noMail.rows).toHaveLength(1);
+
+  const answers = Array.from({ length: 31 }, () => noMail.post(good));
+  expect(answers.at(-1)).toEqual({ result: "error", reason: "rate_limited" });
+  expect(noMail.rows).toHaveLength(30);
+});
