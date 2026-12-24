@@ -572,8 +572,24 @@ test("contact opens under the sweep and focuses its title", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/fr");
+  // Le site a démarré, et le bouton a fini d'arriver.
+  await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
+  await page
+    .locator(".hero .button")
+    .evaluate((el) =>
+      Promise.all(el.getAnimations().map((animation) => animation.finished)),
+    );
+  // Le balayage dure 0,6 s : on le note au passage, sur une machine chargée le
+  // chercher après le clic arrive trop tard.
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      if (document.querySelector(".sweep"))
+        document.documentElement.dataset.swept = "";
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  });
   await page.locator(".hero .button").click();
-  await expect(page.locator(".sweep")).toBeAttached();
+  await expect(page.locator("html")).toHaveAttribute("data-swept", "");
   await expect(page.locator("#contact-title")).toBeFocused();
   await expect(page.locator(".sweep")).toHaveCount(0);
   await expect(page).toHaveURL(/#contact$/);
