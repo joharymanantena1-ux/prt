@@ -284,7 +284,7 @@ test("the keyboard reaches each project, seen and not covered", async ({
   await expect(current(page)).toHaveText("Levitation");
 });
 
-test("cards move as images; the drawing only plays once settled", async ({
+test("cards move as images; the drawing plays as soon as its card arrives", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -293,11 +293,14 @@ test("cards move as images; the drawing only plays once settled", async ({
   const drawings = page.locator(".gallery .plane svg:visible");
   const second = page.locator(".project").nth(1);
   await expect(drawings).toHaveCount(0);
+  await scrollTo(page, await galleryTop(page, 0));
+  await expect(drawings).toHaveCount(2);
+  await expect(drawings).toHaveCount(0);
 
   // En plein glissement : aucun dessin vivant, aucune animation dans les cartes.
   const from = await galleryTop(page, 0);
   const to = await galleryTop(page, 1);
-  for (let i = 1; i < 10; i++) {
+  for (let i = 2; i < 9; i++) {
     await scrollTo(page, from + ((to - from) * i) / 10);
     await page.waitForTimeout(40);
     await expect(drawings).toHaveCount(0);
@@ -333,6 +336,59 @@ test("cards move as images; the drawing only plays once settled", async ({
       ),
     )
     .toBe(0);
+});
+
+test("each drawing starts at once and is soon complete, both ways", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/fr");
+  const wait = (step: number) =>
+    page
+      .locator(".project")
+      .nth(step)
+      .evaluate(
+        (el) =>
+          new Promise<number[]>((done) => {
+            const start = performance.now();
+            const times: number[] = [];
+            const look = () => {
+              const live = el.hasAttribute("data-live");
+              if (live === (times.length === 0))
+                times.push(performance.now() - start);
+              if (times.length === 2 || performance.now() - start > 3000)
+                done(times);
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+  // Les délais visés sont 0,3 et 1,2 s ; la marge couvre une machine chargée.
+  const check = (times: number[]) => {
+    expect(times).toHaveLength(2);
+    expect(times[0]).toBeLessThan(500);
+    expect(times[1]).toBeLessThan(1500);
+  };
+  for (const step of [0, 1, 2]) {
+    await scrollTo(page, await galleryTop(page, step));
+    check(await wait(step));
+  }
+  // Retour, depuis le bas de la page : la page rechargée n'a rien joué.
+  await page.goto("/fr#apropos");
+  await page.reload();
+  for (const step of [2, 1, 0]) {
+    await scrollTo(page, await galleryTop(page, step));
+    check(await wait(step));
+  }
+  // Traversée sans arrêt : aucun dessin ne reste vide.
+  await page.goto("/fr");
+  const from = await galleryTop(page, 0);
+  const to = await galleryTop(page, 2);
+  for (let i = 0; i <= 12; i++) {
+    await scrollTo(page, from + ((to - from) * i) / 12);
+    await page.waitForTimeout(16);
+  }
+  await expect(page.locator(".project[data-seen]")).toHaveCount(3);
 });
 
 test("on a phone the cards are swiped, the next one shows", async ({

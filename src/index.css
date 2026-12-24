@@ -1776,16 +1776,16 @@ dialog::backdrop {
     stroke-dashoffset: 1;
   }
   .js .project[data-live] .pop {
-    animation: settle 0.6s var(--d) var(--ease) backwards;
+    animation: settle 0.3s var(--d) var(--ease) backwards;
   }
   .js .project[data-live] .fill {
-    animation: fill 0.7s var(--d) var(--ease) backwards;
+    animation: fill 0.36s var(--d) var(--ease) backwards;
   }
   .js .project[data-live] .a-route:not(.is-still) {
-    animation: draw 1.6s 0.2s linear backwards;
+    animation: draw 0.58s 0.07s linear backwards;
   }
   .js .project[data-live] .a-shuttle {
-    animation: ride 1.32s 0.2s linear backwards;
+    animation: ride 0.48s 0.07s linear backwards;
   }
   /* Logos : deux rangées en sens opposés, une seule sur téléphone. La liste est
      répétée, et avance d'exactement une liste : la boucle est sans saut. */

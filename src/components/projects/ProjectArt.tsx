@@ -14,7 +14,7 @@ import konecta from "@/assets/logos/konecta.png";
  * Classes (index.css) : `a-…` couleurs, `pop` se place, `fill` se remplit, une
  * seule fois. `--d` est le retard.
  */
-const late = (d: number) => ({ "--d": `${d.toFixed(2)}s` }) as CSSProperties;
+const late = (d: number) => ({ "--d": `${d.toFixed(3)}s` }) as CSSProperties;
 
 const Bar = ({
   x,
@@ -243,7 +243,7 @@ const beauty = {
               rx="4"
             />
             <g transform={`translate(${x + 60} ${y + 94})`}>
-              <g className="pop" style={late(0.1 + i * 0.09)}>
+              <g className="pop" style={late(0.04 + i * 0.03)}>
                 {product}
               </g>
             </g>
@@ -279,7 +279,7 @@ const beauty = {
       />
       <circle className="a-mid" cx="524" cy="204" r="48" />
       <g transform="translate(524 254) scale(1.45)">
-        <g className="pop" style={late(0.45)}>
+        <g className="pop" style={late(0.16)}>
           {LIPSTICK}
         </g>
       </g>
@@ -287,7 +287,7 @@ const beauty = {
         {SHOP[lang].hero}
       </Word>
       {["a-paper", "a-soft", "a-leaf", "a-case"].map((k, i) => (
-        <g key={k} className="pop" style={late(0.65 + i * 0.07)}>
+        <g key={k} className="pop" style={late(0.23 + i * 0.025)}>
           <circle className={k} cx={474 + i * 24} cy="311" r="8" />
           {!i && <circle className="a-ring" cx="474" cy="311" r="11" />}
         </g>
@@ -386,7 +386,7 @@ const edu = {
               {row.map((level, c) => (
                 <g key={c}>
                   <Bar x={262 + c * 78} y={y + 17} w={58} h={10} k="a-tint" />
-                  <g className="fill" style={late(0.1 + r * 0.08 + c * 0.1)}>
+                  <g className="fill" style={late(0.04 + r * 0.03 + c * 0.035)}>
                     <Bar
                       x={262 + c * 78}
                       y={y + 17}
@@ -420,7 +420,7 @@ const edu = {
                 {word}
               </Word>
               <Bar x={526} y={218 + i * 32} w={54} h={8} k="a-mid" />
-              <g className="fill" style={late(0.6 + i * 0.09)}>
+              <g className="fill" style={late(0.22 + i * 0.03)}>
                 <Bar
                   x={526}
                   y={218 + i * 32}
@@ -436,7 +436,7 @@ const edu = {
             d="M520 394c8-16 14-14 12-4s10 2 14-6 8 8 20-2"
           />
         </Device>
-        <g className="art-note pop" style={late(1.05)}>
+        <g className="art-note pop" style={late(0.38)}>
           <rect
             className="a-case"
             x="372"
@@ -538,7 +538,7 @@ const transport = {
           [376, 204],
           [424, 124],
         ].map(([cx, cy], i) => (
-          <g key={cx} className="pop" style={late(0.2 + i * 0.4)}>
+          <g key={cx} className="pop" style={late(0.07 + i * 0.145)}>
             <circle className="a-stop" cx={cx} cy={cy} r="8" />
           </g>
         ))}
@@ -630,7 +630,7 @@ const transport = {
         </Word>
         <path className="a-hair is-dark" d="M472 260V350" />
         {t.stops.map((word, i) => (
-          <g key={i} className="pop" style={late(0.3 + i * 0.4)}>
+          <g key={i} className="pop" style={late(0.1 + i * 0.145)}>
             <circle
               className={i < 2 ? "a-paper" : "a-case"}
               cx="472"

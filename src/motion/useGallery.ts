@@ -31,7 +31,9 @@ const toRun = (at: number) => {
 };
 
 /* Durée du plus long dessin, retards compris (index.css). */
-const PLAY = 2300;
+const PLAY = 880;
+/* Une carte est arrivée quand il lui reste moins que ça à parcourir. */
+const NEAR = 0.06;
 
 /** Charge et décode les images des dessins quand le navigateur est libre, bien
  *  avant l'arrivée dans la section. Sans elles, les dessins restent en SVG. */
@@ -126,6 +128,9 @@ export function useGallery(
     let time = 0;
     let shown = -1;
 
+    const inView = () =>
+      !stage.matches || (top < scrolled + screen && top + height > scrolled);
+
     /* N'écrit que ce qui change : une carte posée ne coûte rien. */
     const written = new Map<HTMLElement | SVGElement, Record<string, string>>();
     const put = (
@@ -146,6 +151,10 @@ export function useGallery(
       put(line, "transform", `translateX(${left}%)`);
       const index = Math.round(at);
       if (index === shown) return;
+      // Une carte passée trop vite pour s'animer montre son dessin complet.
+      if (shown >= 0 && inView())
+        for (let i = shown; i !== index; i += Math.sign(index - shown))
+          items[i].project.dataset.seen = "";
       shown = index;
       items.forEach(({ project }, i) =>
         project.toggleAttribute("data-on", i === index),
@@ -193,23 +202,25 @@ export function useGallery(
       mark(now);
     };
 
-    /* Le dessin s'anime une fois, sur la carte du centre, quand tout est posé.
-       Avant et après, une image tient sa place. */
-    let playing: HTMLElement | null = null;
+    /* Le dessin s'anime une fois, dès que sa carte arrive au centre, même si la
+       page défile encore. Avant et après, une image tient sa place. */
+    let playing = -1;
     let wait = 0;
     const end = () => {
       window.clearTimeout(wait);
-      playing?.removeAttribute("data-live");
-      playing = null;
+      items[playing]?.project.removeAttribute("data-live");
+      playing = -1;
     };
     const play = () => {
-      const { project } = items[Math.round(now)];
-      if (now !== goal || Math.abs(now - Math.round(now)) > 0.02) return;
-      if ("seen" in project.dataset) return;
-      if (top - scrolled > screen * 0.45 || top + height < scrolled) return;
-      end();
-      playing = project;
-      project.dataset.seen = project.dataset.live = "";
+      const index = Math.round(now);
+      const arrived = goal === index && Math.abs(now - index) < NEAR;
+      // Repartir termine le dessin : jamais de SVG qui s'anime en glissant.
+      if (playing >= 0 && !(arrived && playing === index)) end();
+      if (!arrived || top - scrolled > screen * 0.45) return;
+      const { dataset } = items[index].project;
+      if ("seen" in dataset) return;
+      dataset.seen = dataset.live = "";
+      playing = index;
       wait = window.setTimeout(end, PLAY);
     };
     const read = () => {
@@ -220,21 +231,14 @@ export function useGallery(
       read();
       const gap = time ? Math.min(at - time, 50) : 16;
       time = at;
-      const inView = top < scrolled + screen && top + height > scrolled;
+      const near = inView();
       now += (goal - now) * (1 - Math.exp(-gap / 80));
-      if (!inView || Math.abs(goal - now) < 0.0004) now = goal;
+      if (!near || Math.abs(goal - now) < 0.0004) now = goal;
       draw();
-      if (now !== goal) {
-        // Repartir avant la fin termine le dessin : jamais de SVG qui s'anime
-        // pendant que les cartes glissent.
-        end();
-        return true;
-      }
+      if (near) play();
+      else end();
+      if (now !== goal) return true;
       time = 0;
-      if (!playing) {
-        end();
-        if (inView) wait = window.setTimeout(play, 120);
-      }
       return false;
     };
 
@@ -246,15 +250,26 @@ export function useGallery(
     const follow = () => {
       if (!stage.matches && motion.matches) mark(swipeAt());
     };
-    /* Même règle au doigt : un dessin s'anime quand la page est posée. */
+    /* Au doigt, un dessin attend que la page se pose, mais jamais longtemps. */
     const inSight = new Set<HTMLElement>();
+    let latest = 0;
     const settle = () => {
       if (stage.matches || !motion.matches) return;
       window.clearTimeout(wait);
-      wait = window.setTimeout(() => {
-        for (const { dataset } of inSight)
-          if (!("seen" in dataset)) dataset.seen = dataset.live = "";
-      }, 140);
+      if (![...inSight].some(({ dataset }) => !("seen" in dataset))) {
+        latest = 0;
+        return;
+      }
+      const time = performance.now();
+      latest ||= time + 260;
+      wait = window.setTimeout(
+        () => {
+          latest = 0;
+          for (const { dataset } of inSight)
+            if (!("seen" in dataset)) dataset.seen = dataset.live = "";
+        },
+        Math.max(0, Math.min(140, latest - time)),
+      );
     };
     const swiped = () => {
       onFrame(follow);
