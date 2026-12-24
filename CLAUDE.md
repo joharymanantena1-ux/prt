@@ -61,13 +61,20 @@ the owner, and a test checks it.
   `node scripts/generate-portrait.mjs` (crop and conversion only), then
   `node scripts/generate-og-image.mjs`. Until then the script uses a provisional photo.
 - Icons: `node scripts/generate-brand-assets.mjs`.
+- CV: put `johary-manantena-fr.pdf` and `johary-manantena-en.pdf` in `public/cv/` and
+  build. The button shows only when both are there (`__CV__`). No phone number in them.
 
 ## Motion
 
 - **Sweep** ([src/motion/sweep.ts](src/motion/sweep.ts)): lemon bands cover the screen, the
-  change happens underneath, they leave. 0.6 s in all. Used for the language, contact,
-  opening a project and leaving the 404. A sweep is never cancelled and never blocks
+  change happens underneath, they leave. 0.6 s in all. Used for contact, opening a
+  project and leaving the 404. A sweep is never cancelled and never blocks
   a click; requests made meanwhile are all applied.
+- **Language** ([slide.ts](src/motion/slide.ts)): each text that differs slides out of its
+  line and its translation slides in, 0.3 s in all. The first text read keeps its height on
+  screen.
+- **Path** ([usePath.ts](src/motion/usePath.ts)): a lemon dot goes down the ribbon of
+  About, stops at each line and lights it. `FIRST` is also its place in `index.css`.
 - **Opening screen**: markup, CSS and script are in [index.html](index.html), so it is
   there at first paint. 1.5 s at most, once per session, skippable, never on a direct
   `#link`.
@@ -79,9 +86,10 @@ the owner, and a test checks it.
   and `.hero-end` tells the bar where the hero stops.
 - **Project gallery** ([useGallery.ts](src/motion/useGallery.ts)): from 1024×600 px and
   with motion allowed, the page scroll slides the cards along the ribbon. Arrows,
-  buttons and dragging only move the scroll. The condition is written twice, in the
-  hook and in `index.css`, and so is the height of the track (0.8 + 3 × 0.55 +
-  2 × 0.85 screens): keep both identical. Below that size the list is swiped.
+  buttons and dragging only move the scroll. Names and texts are the exception: a CSS
+  transition on `data-on` and `data-told`, so that none is ever cut when the page stops. The condition is written twice, in the
+  hook and in `index.css`, and so is the height of the track (0.8 + 3 × 0.4 +
+  2 × 0.65 screens): keep both identical. Below that size the list is swiped.
   **While moving, cards are images** (`public/images/projects/`, one per plane and
   state): the live SVG only plays on the centre card, from its arrival. Changed a drawing? Run
   `node scripts/generate-project-shots.mjs`. No layout read inside the frame loop:
@@ -110,11 +118,16 @@ edit, new version). `CONTACT_SECRET` is shared by Vercel and the script properti
 written in the repository: without it on both sides, no message goes through. `hp_ref` is a trap for robots: a browser must never fill it, so
 keep a name that means nothing.
 
+No IP address is kept: limits count a fingerprint made with `CONTACT_SECRET`, forgotten after
+ten minutes. When a message cannot leave, the form gives the email address and keeps the text.
+
 Google Analytics loads only after consent
 ([CookieConsent.tsx](src/components/CookieConsent.tsx)).
 
 ## Styles
 
 Everything is in [src/index.css](src/index.css), hand-written with semantic class names.
-Tailwind is there for its reset and `sr-only` only. TypeScript is loose on purpose
+Tailwind is there for its reset and `sr-only` only. Vite 8 compiles the CSS with Lightning
+CSS: write `animation-timing-function` and the like apart when an animation has no name, the
+shorthand would become `none`. TypeScript is loose on purpose
 (`strict: false`): do not tighten it without being asked.

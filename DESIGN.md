@@ -61,7 +61,7 @@ fan to their places on the ribbon; phones have the wave alone. With reduced moti
 ## Projects
 
 A gallery on the ribbon. The centre card is straight and 58% wide; its neighbours sit
-on the same curve, at 0.78, tilted by 6° and darkened. One formula,
+on the same curve, at 0.78, tilted by 6° and sunk into a plain green, `#17503d`, never a grey veil. One formula,
 [ribbon.ts](src/components/projects/ribbon.ts), draws the ribbon and places the cards.
 Card grounds, in order: `#163a2f`, `#1d4438`, `#2c5a48`. Text is always under the card,
 on plain forest, never on a drawing or across two colours. On phones the cards are
@@ -72,10 +72,17 @@ client data, and the word "Illustration" next to each. Each one plays once, when
 card reaches the centre: it starts within 0.3 s and is complete 1.2 s after arrival. A
 card that goes by too fast shows its complete drawing.
 
+## About
+
+One sentence, then the four lines of the path. A ribbon in `--leaf` runs beside them, one bend
+per line. A lemon dot goes down it, stops at each line and lights it. Without motion it stays
+on the current job.
+
 ## Motion
 
 The gallery is moved by the scroll and can be played backwards. The sweep, 0.6 s at
-most, is for the language, contact and opening a project. Everything else is quiet:
+most, is for contact and opening a project. Changing language slides each text inside
+its line, 0.3 s, and nothing else moves. Everything else is quiet:
 lines of the name rising, a contact button that follows the mouse by 8 px. Only `transform`, `opacity` and `clip-path` move. The page
 is still at rest except for the skills band, which stops on hover, focus and with its
 button.
