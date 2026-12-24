@@ -1,6 +1,6 @@
 /**
- * Images des dessins des projets, public/images/projects/ : chaque plan, avant
- * et après son animation, en français et en anglais. Rendues par le navigateur
+ * Images des dessins des projets, public/images/projects/ : chaque plan, dessin
+ * terminé, en français et en anglais. Rendues par le navigateur
  * depuis ProjectArt.tsx, avec les polices du site.
  *
  * Usage : node scripts/generate-project-shots.mjs, à relancer si un dessin, une
@@ -24,7 +24,7 @@ const server = await createServer({
 });
 await server.listen();
 const { projects } = await server.ssrLoadModule("/src/data/projects.ts");
-const { CROP, PLANES, STATES, shotPath } = await server.ssrLoadModule(
+const { CROP, PLANES, shotPath } = await server.ssrLoadModule(
   "/src/components/projects/shots.ts",
 );
 const browser = await chromium.launch({ channel: "chrome" });
@@ -56,45 +56,39 @@ for (const [lang, url] of Object.entries(pages)) {
       "none";
   });
   for (const { key } of projects)
-    for (const plane of PLANES)
-      for (const state of STATES) {
-        /* Le dessin seul, à sa taille, sur un fond transparent. Le masque des
-           logos est une image : elle est déjà chargée par la page. */
-        await page.evaluate(
-          ([name, layer, step]) => {
-            document.getElementById("shot")?.remove();
-            const svg = window.drawings[`${name}-${layer}`];
-            const box = document.createElement("div");
-            box.id = "shot";
-            box.className = "project";
-            if (step === "end") box.dataset.seen = "";
-            box.style.cssText =
-              "position:fixed;inset:0 auto auto 0;z-index:999;width:640px;height:400px";
-            svg.style.cssText = "display:block;width:640px;height:400px";
-            box.append(svg);
-            document.body.append(box);
-          },
-          [key, plane, state],
-        );
-        await page.waitForTimeout(120);
-        const shot = await page.screenshot({
-          clip: CROP[plane],
-          omitBackground: true,
-        });
-        const file = path.join(
-          ROOT,
-          "public",
-          shotPath(key, lang, plane, state),
-        );
-        const [avif, webp] = await Promise.all([
-          sharp(shot)
-            .avif({ quality: 62, chromaSubsampling: "4:4:4", effort: 6 })
-            .toFile(`${file}.avif`),
-          sharp(shot).webp({ quality: 88, effort: 6 }).toFile(`${file}.webp`),
-        ]);
-        total += lang === "fr" ? avif.size : 0;
-        console.log(path.basename(file), avif.size, webp.size);
-      }
+    for (const plane of PLANES) {
+      /* Le dessin seul, à sa taille, sur un fond transparent. Le masque des
+         logos est une image : elle est déjà chargée par la page. */
+      await page.evaluate(
+        ([name, layer]) => {
+          document.getElementById("shot")?.remove();
+          const svg = window.drawings[`${name}-${layer}`];
+          const box = document.createElement("div");
+          box.id = "shot";
+          box.className = "project";
+          box.style.cssText =
+            "position:fixed;inset:0 auto auto 0;z-index:999;width:640px;height:400px";
+          svg.style.cssText = "display:block;width:640px;height:400px";
+          box.append(svg);
+          document.body.append(box);
+        },
+        [key, plane],
+      );
+      await page.waitForTimeout(120);
+      const shot = await page.screenshot({
+        clip: CROP[plane],
+        omitBackground: true,
+      });
+      const file = path.join(ROOT, "public", shotPath(key, lang, plane));
+      const [avif, webp] = await Promise.all([
+        sharp(shot)
+          .avif({ quality: 62, chromaSubsampling: "4:4:4", effort: 6 })
+          .toFile(`${file}.avif`),
+        sharp(shot).webp({ quality: 88, effort: 6 }).toFile(`${file}.webp`),
+      ]);
+      total += lang === "fr" ? avif.size : 0;
+      console.log(path.basename(file), avif.size, webp.size);
+    }
   await page.close();
 }
 console.log(`AVIF chargés par une page : ${Math.round(total / 1024)} Kio`);

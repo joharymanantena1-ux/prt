@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { reducedMotion } from "./media";
+import { isLight } from "./pace";
 import { onFrame, stop } from "./ticker";
 
 /* Le ruban du parcours, vu de haut en bas : deux ondulations, une bosse par
@@ -20,7 +21,8 @@ const FROM = 0.74;
 const TO = 0.42;
 
 /** Le point citron descend le ruban avec la lecture et s'arrête à chaque ligne.
- *  Sans animation, il reste sur la première : le poste actuel. */
+ *  Sans animation ou sur un appareil lent, il reste sur la première : le poste
+ *  actuel. */
 export function usePath(root: RefObject<HTMLElement>) {
   useEffect(() => {
     const el = root.current;
@@ -60,6 +62,7 @@ export function usePath(root: RefObject<HTMLElement>) {
       return false;
     };
     const read = () => {
+      if (isLight()) return stops[0];
       const part = Math.max(0, Math.min(0.999, (window.scrollY - start) / run));
       return stops[Math.floor(part * stops.length)];
     };
@@ -67,6 +70,7 @@ export function usePath(root: RefObject<HTMLElement>) {
       const next = read();
       if (next === goal) return;
       goal = next;
+      if (isLight()) now = goal;
       onFrame(glide);
     };
     /* Mesuré une fois, puis à chaque changement de taille. */

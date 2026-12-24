@@ -1,5 +1,6 @@
 import { startTransition, useEffect, useState, type RefObject } from "react";
 import { place } from "@/components/projects/ribbon";
+import { isLight } from "./pace";
 import { onFrame, stop } from "./ticker";
 
 /* Mêmes conditions que dans index.css. */
@@ -39,6 +40,10 @@ const FAN = [-5, 1, 7];
 
 /* Durée du plus long dessin, retards compris (index.css). */
 const PLAY = 880;
+/* Images laissées au SVG pour être peint, et délai après lequel on renonce à
+   l'animer : la carte garde son image. */
+const PAINT = 3;
+const READY = 300;
 /* Une carte est arrivée quand il lui reste moins que ça à parcourir. */
 const NEAR = 0.06;
 
@@ -174,7 +179,7 @@ export function useGallery(
       put(line, "transform", `translateX(${left}%)`);
       const index = Math.round(at);
       if (index === shown) return;
-      // Une carte passée trop vite pour s'animer montre son dessin complet.
+      // Une carte passée trop vite pour s'animer ne s'animera plus.
       if (shown >= 0 && inView())
         for (let i = shown; i !== index; i += Math.sign(index - shown))
           items[i].project.dataset.seen = "";
@@ -265,11 +270,43 @@ export function useGallery(
     };
 
     /* Le dessin s'anime une fois, dès que sa carte arrive au centre, même si la
-       page défile encore. Avant et après, une image tient sa place. */
+       page défile encore. L'image complète reste dessous jusqu'à ce que le SVG
+       soit peint, et revient dès qu'il a fini. */
     let playing = -1;
     let wait = 0;
+    let frames = 0;
+    let asked = 0;
+    let coming: HTMLElement[] = [];
+    const paint = () => {
+      if (frames++ < PAINT) return true;
+      const ready = performance.now() - asked < READY;
+      for (const { dataset } of coming) {
+        delete dataset.mount;
+        if (ready) dataset.live = "";
+      }
+      coming = [];
+      if (playing < 0) return false;
+      if (ready) wait = window.setTimeout(end, PLAY);
+      else playing = -1;
+      return false;
+    };
+    const mount = (projects: HTMLElement[]) => {
+      for (const { dataset } of projects) {
+        dataset.seen = "";
+        if (!isLight()) dataset.mount = "";
+      }
+      if (isLight()) return false;
+      coming = projects;
+      frames = 0;
+      asked = performance.now();
+      onFrame(paint);
+      return true;
+    };
     const end = () => {
       window.clearTimeout(wait);
+      stop(paint);
+      coming.forEach((project) => project.removeAttribute("data-mount"));
+      coming = [];
       items[playing]?.project.removeAttribute("data-live");
       playing = -1;
     };
@@ -279,11 +316,9 @@ export function useGallery(
       // Repartir termine le dessin : jamais de SVG qui s'anime en glissant.
       if (playing >= 0 && !(arrived && playing === index)) end();
       if (!arrived || open < 0.9) return;
-      const { dataset } = items[index].project;
-      if ("seen" in dataset) return;
-      dataset.seen = dataset.live = "";
-      playing = index;
-      wait = window.setTimeout(end, PLAY);
+      const { project } = items[index];
+      if ("seen" in project.dataset) return;
+      if (mount([project])) playing = index;
     };
     const read = () => {
       const run = (scrolled - top) / screen;
@@ -326,7 +361,9 @@ export function useGallery(
     const settle = () => {
       if (stage.matches || !motion.matches) return;
       window.clearTimeout(wait);
-      if (![...inSight].some(({ dataset }) => !("seen" in dataset))) {
+      const unseen = () =>
+        [...inSight].filter(({ dataset }) => !("seen" in dataset));
+      if (!unseen().length) {
         latest = 0;
         return;
       }
@@ -335,8 +372,7 @@ export function useGallery(
       wait = window.setTimeout(
         () => {
           latest = 0;
-          for (const { dataset } of inSight)
-            if (!("seen" in dataset)) dataset.seen = dataset.live = "";
+          mount(unseen());
         },
         Math.max(0, Math.min(140, latest - time)),
       );

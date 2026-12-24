@@ -1037,7 +1037,8 @@ dialog::backdrop {
     & .project-rest {
       will-change: opacity;
     }
-    /* Les images tiennent la place des dessins, sauf pendant leur animation.
+    /* L'image du dessin terminé tient sa place. Le SVG vient par-dessus
+       (data-mount), et elle ne s'efface qu'une fois le SVG peint (data-live).
        Cadrages : CROP, dans components/projects/shots.ts. */
     & .shot {
       --art: min(var(--wide), var(--high) * 1.6);
@@ -1060,13 +1061,14 @@ dialog::backdrop {
       --w: 248;
     }
     & .gallery[data-shots] {
-      & .project:not([data-live]) svg,
-      & .project[data-seen] .shot.is-start {
+      & .project:not([data-mount], [data-live]) .plane svg {
         display: none;
       }
-      & .project:not([data-seen]) .shot.is-start,
-      & .project[data-seen]:not([data-live]) .shot.is-end {
+      & .shot {
         display: block;
+      }
+      & .project[data-live] .shot {
+        visibility: hidden;
       }
     }
     & .project-text {
@@ -2000,23 +2002,14 @@ dialog::backdrop {
       trace 0.72s cubic-bezier(0.6, 0, 0.3, 1) backwards,
       vanish 0.24s 0.66s both;
   }
-  /* Le dessin s'anime une fois, quand sa carte arrive au centre. */
+  /* Le dessin s'anime une fois, quand sa carte arrive au centre. Hors de
+     data-live, il est toujours complet : une carte n'est jamais vide. */
   .js .project .pop,
   .js .project .fill {
     transform-box: fill-box;
   }
   .js .project .fill {
     transform-origin: 0 50%;
-  }
-  .js .project:not([data-seen]) .pop,
-  .js .project:not([data-seen]) .a-shuttle {
-    opacity: 0;
-  }
-  .js .project:not([data-seen]) .fill {
-    transform: scaleX(0);
-  }
-  .js .project:not([data-seen]) .a-route:not(.is-still) {
-    stroke-dashoffset: 1;
   }
   /* Animés par une variable, et non par leur transform : le navigateur créerait
      une couche pour chacun, et pour tout ce qui passe devant. */
@@ -2086,12 +2079,13 @@ dialog::backdrop {
     animation-direction: reverse;
   }
   .js .waves[data-offscreen] .wave,
-  .js[data-still] .wave {
+  .js[data-still] .wave,
+  .js[data-light] .wave {
     animation-play-state: paused;
   }
   @supports (animation-timeline: view()) {
     /* Le citron monte au rythme du scroll, depuis un simple liseré. */
-    .is-contact:not([data-offscreen]) .wave-rise {
+    html:not([data-light]) .is-contact:not([data-offscreen]) .wave-rise {
       animation: rise-wave linear both;
       animation-timeline: view();
       animation-range: entry 0% cover 45%;

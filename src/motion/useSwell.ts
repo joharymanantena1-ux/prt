@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { reducedMotion } from "./media";
+import { isLight } from "./pace";
 import { onFrame, stop } from "./ticker";
 
 /* Prête une demi-hauteur d'écran avant d'être vue. */
@@ -32,7 +33,7 @@ export function useSwell(ref: RefObject<HTMLElement>) {
     const scroll = () => {
       const distance = Math.abs(window.scrollY - scrolled);
       scrolled = window.scrollY;
-      if (!visible) return;
+      if (!visible || isLight()) return;
       goal = Math.max(goal, Math.min(0.3, distance / 200));
       onFrame(breathe);
     };

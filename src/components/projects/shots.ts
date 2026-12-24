@@ -1,11 +1,10 @@
 import type { Lang } from "@/i18n/routes";
 import type { Project } from "@/data/projects";
 
-/* Images des dessins (scripts/generate-project-shots.mjs), une par plan, avant
-   et après son animation. Pendant le mouvement, la carte montre ces images : le
+/* Images des dessins terminés (scripts/generate-project-shots.mjs), une par
+   plan. La carte les montre toujours, sauf pendant que son dessin s'anime : le
    navigateur n'a plus que des calques à déplacer. */
 export const PLANES = ["back", "front"] as const;
-export const STATES = ["start", "end"] as const;
 
 /** Partie utile de chaque plan dans le dessin de 640×400 : rien de vide à
  *  afficher. Les mêmes valeurs placent `.shot` dans index.css. */
@@ -18,5 +17,4 @@ export const shotPath = (
   key: Project["key"],
   lang: Lang,
   plane: (typeof PLANES)[number],
-  state: (typeof STATES)[number],
-) => `/images/projects/${key}-${lang}-${plane}-${state}`;
+) => `/images/projects/${key}-${lang}-${plane}`;
