@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { createHash, createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import vm from "node:vm";
@@ -337,12 +338,60 @@ test("the limit per visitor is shared by all servers, without the address", asyn
   expect(results("n'importe quoi", 3).at(-1)).toBe("rate_limited");
 });
 
+test("a visitor's fingerprint needs the key and is gone after ten minutes", async () => {
+  const from = { "x-real-ip": "203.0.113.7" };
+  await send(good, from);
+  // Sans la clé, on ne retrouve pas l'adresse en essayant toutes les adresses.
+  const print = received[0].visitor;
+  const hash = (key: string) =>
+    (key ? createHmac("sha256", key) : createHash("sha256"))
+      .update("203.0.113.7")
+      .digest("hex")
+      .slice(0, 32);
+  expect(print).toBe(hash(SECRET));
+  expect(print).not.toBe(hash(""));
+  expect(print).not.toBe(hash(SECRET.slice(1)));
+  // Le serveur ne garde ni n'écrit l'adresse.
+  const code = readFileSync("api/contact.mjs", "utf8");
+  expect(code.match(/x-real-ip/g)).toHaveLength(1);
+  expect(code).not.toMatch(/recent\.push\(\{ ip/);
+
+  // Dix minutes plus tard, tout est oublié : un minuteur l'efface même sans
+  // nouvelle visite.
+  const timers: number[] = [];
+  const timer = globalThis.setTimeout;
+  globalThis.setTimeout = ((task: () => void, ms: number) => {
+    if (ms >= 60_000) timers.push(ms);
+    return timer(task, ms);
+  }) as typeof setTimeout;
+  try {
+    for (let i = 0; i < 4; i++) await send(good, from);
+  } finally {
+    globalThis.setTimeout = timer;
+  }
+  expect(timers).toEqual(Array(4).fill(600_000));
+  expect((await send(good, from)).status).toBe(429);
+  passed += 10 * 60 * 1000;
+  expect((await send(good, from)).status).toBe(200);
+
+  // Chez Google : jamais plus de dix minutes, et rien dans la feuille.
+  const script = loadScript();
+  script.post({ ...good, visitor: print });
+  expect(script.kept).toHaveLength(2);
+  for (const [, seconds] of script.kept) {
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(600);
+  }
+  expect(JSON.stringify([script.rows, script.mails])).not.toContain(print);
+});
+
 /* Code.gs dans un faux environnement Google : ce qu'il écrit, pas ce que
    Google en fait. */
 function loadScript({ mailFails = false, secret = SECRET } = {}) {
   const rows: unknown[][] = [];
   const mails: { htmlBody: string }[] = [];
   const cache = new Map<string, string>();
+  const kept: [string, number][] = [];
   const chain: unknown = new Proxy(() => {}, {
     get: (_, key) => {
       if (key === "getLastRow") return () => rows.length + 1;
@@ -357,6 +406,7 @@ function loadScript({ mailFails = false, secret = SECRET } = {}) {
   });
   const context = vm.createContext({
     console: { error() {} },
+    Date,
     SpreadsheetApp: chain,
     PropertiesService: {
       getScriptProperties: () => ({
@@ -368,7 +418,10 @@ function loadScript({ mailFails = false, secret = SECRET } = {}) {
     CacheService: {
       getScriptCache: () => ({
         get: (key: string) => cache.get(key) ?? null,
-        put: (key: string, value: string) => cache.set(key, value),
+        put: (key: string, value: string, seconds: number) => {
+          kept.push([key, seconds]);
+          cache.set(key, value);
+        },
       }),
     },
     ContentService: {
@@ -391,7 +444,7 @@ function loadScript({ mailFails = false, secret = SECRET } = {}) {
         postData: { contents: JSON.stringify({ secret: SECRET, ...data }) },
       }),
     );
-  return { post, rows, mails };
+  return { post, rows, mails, kept };
 }
 
 test("Code.gs stores text, survives a mail quota and limits the flow", () => {

@@ -131,15 +131,18 @@ function isRateLimited(visitor) {
   lock.waitLock(10000);
   try {
     var cache = CacheService.getScriptCache();
-    var period = Math.floor(Date.now() / 1000 / LIMIT_WINDOW);
+    var now = Math.floor(Date.now() / 1000);
+    var period = Math.floor(now / LIMIT_WINDOW);
+    // Tout s'efface à la fin de la période : dix minutes au plus.
+    var left = LIMIT_WINDOW - (now % LIMIT_WINDOW);
     var who = /^[0-9a-f]{32}$/.test(visitor) ? visitor : "unknown";
     var all = "messages-" + period;
     var own = "visitor-" + who + "-" + period;
     var total = Number(cache.get(all) || 0);
     var count = Number(cache.get(own) || 0);
     if (total >= LIMIT_TOTAL || count >= LIMIT_VISITOR) return true;
-    cache.put(all, String(total + 1), LIMIT_WINDOW);
-    cache.put(own, String(count + 1), LIMIT_WINDOW);
+    cache.put(all, String(total + 1), left);
+    cache.put(own, String(count + 1), left);
     return false;
   } finally {
     lock.releaseLock();

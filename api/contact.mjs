@@ -32,7 +32,7 @@ const UPSTREAM_TIMEOUT_MS = 20_000;
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_PER_IP = 5;
 const MAX_TOTAL = 30;
-const recent = []; // { ip, at }
+const recent = []; // { who, at }, `who` being a fingerprint, never an address
 
 const json = (status, body, headers = {}) =>
   new Response(JSON.stringify(body), {
@@ -89,20 +89,26 @@ function network(ip) {
     .join(":");
 }
 
-// What Google counts: a fingerprint that changes with the secret, never the
-// address itself.
+// Who writes, for the limits only: a fingerprint made with the secret key, here
+// and at Google. The address itself is never kept, sent or logged.
 const fingerprint = (ip, secret) =>
   createHmac("sha256", secret).update(ip).digest("hex").slice(0, 32);
 
-function isRateLimited(ip) {
-  const now = Date.now();
-  while (recent.length && now - recent[0].at > WINDOW_MS) recent.shift();
+// Fingerprints are forgotten after ten minutes, even if nobody writes again.
+const forget = () => {
+  while (recent.length && Date.now() - recent[0].at >= WINDOW_MS)
+    recent.shift();
+};
+
+function isRateLimited(who) {
+  forget();
   if (
     recent.length >= MAX_TOTAL ||
-    recent.filter((entry) => entry.ip === ip).length >= MAX_PER_IP
+    recent.filter((entry) => entry.who === who).length >= MAX_PER_IP
   )
     return true;
-  recent.push({ ip, at: now });
+  recent.push({ who, at: Date.now() });
+  setTimeout(forget, WINDOW_MS).unref();
   return false;
 }
 
@@ -167,8 +173,11 @@ export async function POST(request) {
   if (!EMAIL.test(fields.email)) return fail(422, "bad_email");
 
   // Written by Vercel: the visitor cannot choose it.
-  const ip = network(request.headers.get("x-real-ip") || "unknown");
-  if (isRateLimited(ip))
+  const visitor = fingerprint(
+    network(request.headers.get("x-real-ip") || "unknown"),
+    secret,
+  );
+  if (isRateLimited(visitor))
     return fail(429, "rate_limited", {
       "Retry-After": String(WINDOW_MS / 1000),
     });
@@ -182,7 +191,7 @@ export async function POST(request) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         secret,
-        visitor: fingerprint(ip, secret),
+        visitor,
         name: asPlainText(fields.name),
         email: fields.email,
         subject: asPlainText(fields.subject),
