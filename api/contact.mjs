@@ -51,7 +51,6 @@ async function readBody(request) {
 }
 
 // Control characters have no place in a message, except tab and line breaks.
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
@@ -75,14 +74,15 @@ function isRateLimited(ip) {
   return false;
 }
 
-// Browsers always send Origin on a POST: another site's page is refused.
+// Browsers always send Origin on a POST: another site's page is refused, and so
+// is a script that sends none.
 function isForeignOrigin(request) {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
+  if (!origin) return true;
   const host =
     request.headers.get("x-forwarded-host") || request.headers.get("host");
   try {
-    return Boolean(host) && new URL(origin).host !== host;
+    return !host || new URL(origin).host !== host;
   } catch {
     return true;
   }

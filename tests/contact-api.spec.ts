@@ -24,6 +24,7 @@ const send = (body: unknown, headers: Record<string, string> = {}) =>
       headers: {
         "Content-Type": "application/json",
         host: "site.test",
+        origin: "https://site.test",
         "x-real-ip": `10.0.0.${++ip}`,
         ...headers,
       },
@@ -139,6 +140,25 @@ test("only a small, well-formed JSON message is accepted", async () => {
   ).toBe(200);
 });
 
+test("only the site's own pages can send a message", async () => {
+  for (const origin of [
+    "https://evil.test",
+    "https://site.test.evil.test",
+    "https://site.test:8443",
+    "null",
+    "",
+  ])
+    expect(await verdict(await send(good, { origin })), origin).toEqual([
+      403,
+      "forbidden",
+    ]);
+  expect(received).toEqual([]);
+  expect((await send(good)).status).toBe(200);
+  // Derrière Vercel, l'adresse publique est dans x-forwarded-host.
+  const proxied = { host: "internal", "x-forwarded-host": "site.test" };
+  expect((await send(good, proxied)).status).toBe(200);
+});
+
 test("each refusal has its own reason and hides internal errors", async () => {
   expect(await verdict(await send({ ...good, name: " " }))).toEqual([
     422,
@@ -152,10 +172,6 @@ test("each refusal has its own reason and hides internal errors", async () => {
     "too_long",
   ]);
   expect(await verdict(await send("{"))).toEqual([400, "bad_json"]);
-  expect(
-    await verdict(await send(good, { origin: "https://evil.test" })),
-  ).toEqual([403, "forbidden"]);
-  expect((await send(good, { origin: "https://site.test" })).status).toBe(200);
   answer = '{"result":"error","reason":"TypeError: secret"}';
   expect(await verdict(await send(good))).toEqual([502, "upstream_error"]);
   answer = "<html>quota</html>";
