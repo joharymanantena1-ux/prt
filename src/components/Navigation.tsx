@@ -6,18 +6,7 @@ import ContactLink from "@/components/ContactLink";
 import Logo from "@/components/Logo";
 import { useZone } from "@/motion/hooks";
 import { isPlainClick } from "@/motion/media";
-import { sweep } from "@/motion/sweep";
-
-/* Section lue, et distance depuis son début : la traduction change la hauteur
-   des textes, on revient au même endroit de la même section. */
-const readingPoint = () => {
-  let found: { section: Element; ratio: number } | null = null;
-  for (const section of document.querySelectorAll("main > section")) {
-    const box = section.getBoundingClientRect();
-    if (box.top <= 80) found = { section, ratio: -box.top / box.height };
-  }
-  return found;
-};
+import { slideLanguage } from "@/motion/slide";
 
 function LanguageLink() {
   const { lang, t, openHome } = useT();
@@ -32,19 +21,9 @@ function LanguageLink() {
       onClick={(event) => {
         if (!isPlainClick(event)) return;
         event.preventDefault();
-        void sweep(() => {
-          const point = readingPoint();
-          openHome(other, window.location.hash);
-          // Après le rendu de la nouvelle langue.
-          queueMicrotask(() => {
-            if (!point) return;
-            const box = point.section.getBoundingClientRect();
-            window.scrollBy({
-              top: box.top + point.ratio * box.height,
-              behavior: "instant",
-            });
-          });
-        });
+        void slideLanguage(lang, other, () =>
+          openHome(other, window.location.hash),
+        );
       }}
     >
       {t.nav.otherLang}

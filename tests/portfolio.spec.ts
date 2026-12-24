@@ -720,6 +720,95 @@ test("contact opens under the sweep and focuses its title", async ({
   await expect(page.locator("#contact-title")).toBeInViewport();
 });
 
+/* Durées écrites dans les animations : l'horloge dépendrait de la machine. */
+const phasesOf = (page: Page, selector: string) =>
+  page.evaluate(async (target) => {
+    const ends: Record<string, number> = {};
+    const play = Element.prototype.animate;
+    let phase = 0;
+    Element.prototype.animate = function (frames, options) {
+      const animation = play.call(this, frames, options);
+      // Les animations d'une même phase partent ensemble.
+      if (!(phase in ends)) queueMicrotask(() => phase++);
+      const end = Number(animation.effect!.getComputedTiming().endTime);
+      ends[phase] = Math.max(ends[phase] ?? 0, end);
+      return animation;
+    };
+    document.querySelector<HTMLElement>(target)!.click();
+    await new Promise((done) => setTimeout(done, 1200));
+    Element.prototype.animate = play;
+    return Object.values(ends);
+  }, selector);
+
+test("a sweep lasts 0.6 s at most; quick clicks all count", async ({
+  page,
+}) => {
+  await page.goto("/fr");
+  await expect(page.locator("html")).toHaveAttribute("data-zone", "hero");
+  const phases = await phasesOf(page, ".hero .button");
+  expect(phases).toHaveLength(2);
+  expect(phases[0] + phases[1]).toBeLessThanOrEqual(600);
+  await page.goBack();
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>(".language")!.click();
+    document.querySelector<HTMLElement>(".hero .button")!.click();
+  });
+  await expect(page.locator("#contact-title")).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page).toHaveURL(/\/#contact$/);
+});
+
+for (const [width, height, place] of [
+  [1440, 900, "#accueil"],
+  [1440, 900, "#projets"],
+  [1440, 900, "#apropos"],
+  [768, 1024, "#apropos"],
+  [375, 812, "#competences"],
+  [375, 812, "#contact"],
+] as const)
+  test(`language slides in 0.3 s and nothing moves, ${place} at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/fr${place}`);
+    await expect(page.locator("html")).toHaveAttribute("data-zone", /./);
+    await page.waitForTimeout(400);
+    const first = () =>
+      page.evaluate((id) => {
+        const el = document.querySelector(`${id} :is(h1, h2)`)!;
+        return Math.round(el.getBoundingClientRect().top);
+      }, place);
+    const before = await first();
+    const phases = await phasesOf(page, ".language");
+    expect(phases).toHaveLength(2);
+    expect(phases[0] + phases[1]).toBeLessThanOrEqual(300);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator(".sweep")).toHaveCount(0);
+    expect(Math.abs((await first()) - before)).toBeLessThanOrEqual(1);
+    // Rien ne reste masqué ni décalé.
+    expect(
+      await page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter(({ effect }) =>
+              (effect as KeyframeEffect)
+                .getKeyframes()
+                .some((frame) => "clipPath" in frame),
+            ).length,
+      ),
+    ).toBe(0);
+    // Deux clics d'affilée demandent la même langue ; un troisième revient.
+    await page.evaluate(() => {
+      const link = document.querySelector<HTMLElement>(".language")!;
+      link.click();
+      link.click();
+    });
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await page.waitForTimeout(500);
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  });
+
 test("a project name is never cut, wherever the page stops", async ({
   page,
 }) => {
@@ -796,38 +885,6 @@ test("the lemon dot goes down the path and lights the line it stops at", async (
     }
     expect(stops).toEqual([0, 3, 0]);
   }
-});
-
-test("a sweep lasts 0.6 s at most; quick clicks all count", async ({
-  page,
-}) => {
-  await page.goto("/fr");
-  // Durée écrite dans les animations : l'horloge dépendrait de la machine.
-  const phases = await page.evaluate(async () => {
-    const ends: Record<string, number> = {};
-    const play = Element.prototype.animate;
-    Element.prototype.animate = function (frames, options) {
-      const animation = play.call(this, frames, options);
-      const phase = JSON.stringify(frames);
-      const end = Number(animation.effect!.getComputedTiming().endTime);
-      ends[phase] = Math.max(ends[phase] ?? 0, end);
-      return animation;
-    };
-    document.querySelector<HTMLElement>(".language")!.click();
-    await new Promise((done) => setTimeout(done, 1200));
-    Element.prototype.animate = play;
-    return Object.values(ends);
-  });
-  expect(phases).toHaveLength(2);
-  expect(phases[0] + phases[1]).toBeLessThanOrEqual(600);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await page.evaluate(() => {
-    document.querySelector<HTMLElement>(".language")!.click();
-    document.querySelector<HTMLElement>(".hero .button")!.click();
-  });
-  await expect(page.locator("#contact-title")).toBeFocused();
-  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await expect(page).toHaveURL(/\/fr#contact$/);
 });
 
 test("changing language keeps the place and the message being written", async ({
